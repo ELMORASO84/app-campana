@@ -24,22 +24,96 @@ export async function analyzeFile(blob) {
   return analyzeInBackground(signal);
 }
 
-// Graba hasta que se llame stop(). Las capturas quedan en memoria y no salen del celular.
-export async function openMicrophone(ctx) {
+async function openInput(ctx, inputs) {
   if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-  });
+  const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  let stream = await navigator.mediaDevices.getUserMedia({ audio: raw });
+  // Con audífonos inalámbricos se prefiere el micrófono del celular: el de ellos baja la calidad de todo.
+  const wireless = /bluetooth|hands-?free|manos libres/i;
+  if (wireless.test(stream.getAudioTracks()[0].label)) {
+    const own = (await navigator.mediaDevices.enumerateDevices())
+      .find((d) => d.kind === 'audioinput' && !['default', 'communications'].includes(d.deviceId) && !wireless.test(d.label));
+    if (own) {
+      for (const track of stream.getTracks()) track.stop();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, deviceId: { exact: own.deviceId } } });
+    }
+  }
   await ctx.audioWorklet.addModule(new URL('./recorder.js', import.meta.url));
   const source = ctx.createMediaStreamSource(stream);
-  const node = new AudioWorkletNode(ctx, 'recorder', { numberOfOutputs: 0 });
-  source.connect(node);
+  const node = new AudioWorkletNode(ctx, 'recorder', { numberOfInputs: inputs, numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
+  source.connect(node, 0, 0);
+  return {
+    node, stream,
+    close() {
+      source.disconnect();
+      node.port.onmessage = null;
+      for (const track of stream.getTracks()) track.stop();
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    },
+  };
+}
 
+// Tres silbidos para medir el retraso entre el parlante y el micrófono. Devuelve cuándo suenan.
+function whistle(ctx, target) {
+  const wave = chirp(ctx.sampleRate);
+  const buffer = ctx.createBuffer(1, wave.length, ctx.sampleRate);
+  buffer.copyToChannel(wave, 0);
+  const times = [0.7, 1.15, 1.6].map((d) => ctx.currentTime + d);
+  for (const t of times) {
+    const src = ctx.createBufferSource(), amp = ctx.createGain();
+    src.buffer = buffer;
+    amp.gain.value = 0.5;
+    src.connect(amp).connect(target);
+    src.start(t);
+  }
+  return times;
+}
+
+// Modo escucha: cada dos segundos entrega lo que oyó, ya analizado y con el instante en que terminó.
+// output: nodo por donde sale el sonido de la app. onTick se llama seguido, también con la pantalla bloqueada.
+export async function openLive(ctx, output, { onHeard, onTick, onEnd }) {
+  const input = await openInput(ctx, 2);
+  output.connect(input.node, 0, 1);
+  whistle(ctx, output);
+  const reduceMic = createReducer(ctx.sampleRate), reduceOwn = createReducer(ctx.sampleRate);
+  let mic = [], own = [], busy = false, first = true, open = true;
+  input.stream.getTracks()[0].onended = () => open && onEnd();
+  input.node.port.onmessage = async ({ data }) => {
+    reduceMic(data.data, mic);
+    reduceOwn(data.own, own);
+    onTick();
+    if (busy || mic.length < 2 * RATE) return;
+    busy = true;
+    const end = data.time + data.data.length / ctx.sampleRate;
+    const message = { live: Float32Array.from(mic), own: Float32Array.from(own), first };
+    mic = []; own = []; first = false;
+    try {
+      const heard = await ask(message);
+      if (open) onHeard(heard, end);
+    } catch (error) {
+      console.error(error);
+      first = true;
+    } finally {
+      busy = false;
+    }
+  };
+  return {
+    stop() {
+      open = false;
+      output.disconnect(input.node);
+      input.close();
+    },
+  };
+}
+
+// Graba hasta que se llame stop(). Las capturas quedan en memoria y no salen del celular.
+export async function openMicrophone(ctx) {
+  const input = await openInput(ctx, 1);
   const reduce = createReducer(ctx.sampleRate);
   let small = [], start = null, level = 0;
   const raw = [];
   let rawStart;
-  node.port.onmessage = ({ data }) => {
+  input.node.port.onmessage = ({ data }) => {
     start ??= data.time;
     rawStart ??= data.time;
     if (raw.length * data.data.length < ctx.sampleRate * 4) raw.push(data.data);
@@ -49,18 +123,7 @@ export async function openMicrophone(ctx) {
     level = level * 0.9 + Math.sqrt(e / data.data.length) * 0.1;
   };
 
-  // Tres silbidos para medir el retraso entre el parlante y el micrófono.
-  const wave = chirp(ctx.sampleRate);
-  const buffer = ctx.createBuffer(1, wave.length, ctx.sampleRate);
-  buffer.copyToChannel(wave, 0);
-  const times = [0.7, 1.15, 1.6].map((d) => ctx.currentTime + d);
-  for (const t of times) {
-    const src = ctx.createBufferSource(), amp = ctx.createGain();
-    src.buffer = buffer;
-    amp.gain.value = 0.5;
-    src.connect(amp).connect(ctx.destination);
-    src.start(t);
-  }
+  const times = whistle(ctx, ctx.destination);
 
   let delay;
   return {
@@ -78,11 +141,6 @@ export async function openMicrophone(ctx) {
         return ask({ raw: all, rate: ctx.sampleRate, start: rawStart, times });
       })());
     },
-    stop() {
-      source.disconnect();
-      node.port.onmessage = null;
-      for (const track of stream.getTracks()) track.stop();
-      if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    },
+    stop: input.close,
   };
 }

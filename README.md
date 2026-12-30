@@ -30,6 +30,9 @@ HTML, CSS y JavaScript sin dependencias ni compilación.
 | `js/listen.js` | Encuentra la velocidad, el 1 y el lado de la clave en un sonido |
 | `js/listen-worker.js` | Corre `listen.js` sin trabar la pantalla |
 | `js/ear.js`, `js/recorder.js` | Lee un archivo o el micrófono y mide el retraso del celular |
+| `js/live.js` | Pantalla del modo escucha: toca encima de la música que suena afuera |
+| `js/live-ear.js`, `js/follow.js` | Oyen los últimos segundos y mantienen el 1, corrigiéndolo sin brincar |
+| `js/echo.js` | Resta del micrófono lo que suena la propia app |
 | `js/files.js` | Guarda las canciones del celular dentro de la app |
 | `js/phrase.js` | Dibujo del patrón: entrada y vuelta |
 | `js/timeline.js` | Dibujo de los 8 tiempos |

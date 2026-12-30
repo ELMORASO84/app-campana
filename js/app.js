@@ -7,6 +7,7 @@ import { perform } from './perform.js';
 import { createPhrase } from './phrase.js';
 import { bellLabel, createTimeline } from './timeline.js';
 import { fileId, isFileId, putFile } from './files.js';
+import { createLive } from './live.js';
 import { createVideo } from './video.js';
 import { initUpdates } from './updates.js';
 
@@ -464,7 +465,9 @@ $('calibrate').onclick = () => run(() => {
 });
 
 // ---- Canciones ----
-const video = createVideo({ $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast, setNivel: (v) => setNivel(v) });
+const tools = { $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast, setNivel: (v) => setNivel(v) };
+const video = createVideo(tools);
+const live = createLive(tools);
 
 const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
 $('g-voice').onchange = (e) => { prefs.voz = e.target.checked; save(); };
@@ -496,25 +499,41 @@ $('ideas').append(...IDEAS.map((name) => make('a', {
   textContent: name, target: '_blank', rel: 'noopener',
   href: `https://www.youtube.com/results?search_query=${encodeURIComponent(name.replace(',', ''))}`,
 })));
-$('v-form').onsubmit = (e) => {
-  e.preventDefault();
-  const id = video.videoId($('v-url').value);
-  if (!id) { toast('Ese no parece un enlace de YouTube'); return; }
-  $('v-url').value = '';
-  location.hash = `#canciones/video/${id}`;
-};
-$('f-pick').onchange = async (e) => {
-  const [file] = e.target.files;
-  e.target.value = '';
-  if (!file) return;
-  const id = fileId(file);
-  try {
-    await putFile(id, file);
-    location.hash = `#canciones/video/${id}`;
-  } catch {
-    toast('No hay espacio en el celular para guardar esta canción');
-  }
-};
+function goToSong(id) {
+  const hash = `#canciones/video/${id}`;
+  if (location.hash === hash) route();
+  else location.hash = hash;
+}
+document.querySelectorAll('.paste').forEach((form) => {
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const field = form.querySelector('input');
+    const id = video.videoId(field.value);
+    if (!id) { toast('Ese no parece un enlace de YouTube'); return; }
+    field.value = '';
+    goToSong(id);
+  };
+});
+document.querySelectorAll('.pick').forEach((input) => {
+  input.onchange = async () => {
+    const [file] = input.files;
+    if (!file) return;
+    const id = fileId(file);
+    try {
+      await putFile(id, file);
+      goToSong(id);
+    } catch {
+      toast('No hay espacio en el celular para guardar esta canción');
+    }
+    input.value = '';
+  };
+});
+// Las demás canciones guardadas, para cambiar sin salir de la pantalla.
+function renderOthers(id) {
+  $('v-change').open = false;
+  $('v-others').replaceChildren(...video.songs.filter((song) => song.id !== id).map((song) => make('a', { href: `#canciones/video/${song.id}` },
+    make('span', { textContent: song.title || 'Canción sin nombre' }))));
+}
 $('v-remove').onclick = () => {
   const id = location.hash.split('/')[2];
   location.hash = '#canciones';
@@ -562,6 +581,7 @@ function route() {
   const section = SECTIONS.includes(first) ? first : 'aprender';
   stop();
   video.close();
+  live.stop();
   $('toast').hidden = true;
   view = section;
   if (section === 'aprender') {
@@ -578,6 +598,9 @@ function route() {
       view = 'jugar';
       $('stage-jugar').append($('stage'));
       openGame({ kind: 'song', id: song.id, song, type: 'perform' });
+    } else if (sub === 'escucha') {
+      view = 'vivo';
+      live.open();
     } else if (sub === 'video' && extra) {
       const shared = extra.length > 11 && !isFileId(extra) ? video.decodeSong(extra) : null;
       const id = shared?.id ?? (/^[\w-]{11}$/.test(extra) || isFileId(extra) ? extra : null);
@@ -585,6 +608,7 @@ function route() {
         view = 'video';
         engine.setMix({});
         // Un enlace compartido no pisa las marcas propias.
+        renderOthers(id);
         video.open(video.find(id) ?? shared ?? { id });
       } else renderSongs();
     } else renderSongs();

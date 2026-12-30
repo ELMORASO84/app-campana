@@ -150,9 +150,10 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     if (engine.ctx?.state !== 'running') return;
     const late = lag();
     const v = clock.at(performance.now());
-    const horizon = v + (0.22 + Math.max(0, late)) * clock.rate;
+    // Con la pantalla bloqueada el celular despierta la app menos seguido.
+    const horizon = v + ((document.hidden ? 2.5 : 0.22) + Math.max(0, late)) * clock.rate;
     cursor = Math.max(cursor, v);
-    for (let guard = 0; guard < 32; guard++) {
+    for (let guard = 0; guard < 64; guard++) {
       const { time, step } = nextStep(song.anchors, cursor);
       if (time > horizon) break;
       cursor = time;

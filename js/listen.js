@@ -135,7 +135,16 @@ function trackBeats(nov, T) {
   for (let i = Math.max(0, n - Math.ceil(P)); i < n; i++) if (total[i] > total[end]) end = i;
   const beats = [];
   for (let i = end; i >= 0; i = from[i]) beats.unshift(i * FRAME);
-  return smooth(beats);
+  return beats;
+}
+
+// Recta de los últimos tiempos: sirve para adivinar los que vienen. { t, T, i } con i = número del último tiempo.
+function ending(beats, count = 16) {
+  const from = Math.max(0, beats.length - count), n = beats.length - from;
+  const mx = (n - 1) / 2, my = beats.slice(from).reduce((a, b) => a + b, 0) / n;
+  let xy = 0, xx = 0;
+  for (let k = 0; k < n; k++) { xy += (k - mx) * (beats[from + k] - my); xx += (k - mx) ** 2; }
+  return { t: my + mx * (xy / xx), T: xy / xx, i: beats.length - 1 };
 }
 
 // Cada tiempo se reemplaza por la recta que pasa por sus vecinos.
@@ -179,6 +188,7 @@ function rotationScores(fold) {
   });
 }
 
+const TAIL = 14; // tiempos con los que se adivina lo que viene
 const SECTION = 16; // tiempos por tramo
 
 function sections(bands, beats) {
@@ -224,14 +234,15 @@ export function analyze(signal) {
   const nov = mix(bands, [1, 1, 0.8, 1]);
   let best = null;
   for (const T of tempos(nov)) {
-    const beats = trackBeats(nov, T);
-    if (beats.length < 24) continue;
+    const raw = trackBeats(nov, T);
+    if (raw.length < 24) continue;
+    const beats = smooth(raw);
     const scores = sections(bands, beats);
     const path = bestPath(scores);
     const mean = path.reduce((s, r, i) => s + scores[i][r], 0) / path.length;
     // Qué tanto sobresalen los ataques justo en los tiempos.
     const fit = beats.reduce((s, t) => s + Math.max(at(nov, t - FRAME), at(nov, t), at(nov, t + FRAME)), 0) / beats.length;
-    if (!best || mean * Math.sqrt(fit) > best.value) best = { value: mean * Math.sqrt(fit), beats, scores, path, mean, fit };
+    if (!best || mean * Math.sqrt(fit) > best.value) best = { value: mean * Math.sqrt(fit), raw, beats, scores, path, mean, fit };
   }
   if (!best || best.fit < 0.9) return null; // no hay pulso
   const { beats, scores, path } = best;
@@ -242,14 +253,18 @@ export function analyze(signal) {
   options.unshift(0);
   const elsewhere = Math.max(...avg.filter((_, k) => k % 8 !== 0));
   if (avg[0] - elsewhere < 0.4) return null; // hay pulso, pero nada que se parezca a salsa
+  // En qué tiempo de la vuelta cae el pulso i.
+  const label = (i) => (((2 * i - path[Math.min(path.length - 1, Math.floor(i / SECTION))]) % 16) + 16) % 16 / 2;
   const anchors = [];
   for (let i = 0; i + 1 < beats.length; i += 8) {
-    const r = path[Math.min(path.length - 1, Math.floor(i / SECTION))];
-    anchors.push({ t: beats[i] + LEAD, T: (beats[Math.min(i + 8, beats.length - 1)] - beats[i]) / (Math.min(i + 8, beats.length - 1) - i), beat: (((2 * i - r) % 16) + 16) % 16 / 2 });
+    const to = Math.min(i + 8, beats.length - 1);
+    anchors.push({ t: beats[i] + LEAD, T: (beats[to] - beats[i]) / (to - i), beat: label(i) });
   }
+  const tail = ending(best.raw, TAIL);
   return {
     bpm: (60 * (beats.length - 1)) / (beats.at(-1) - beats[0]),
     anchors, options,
+    tail: { t: tail.t + LEAD, T: tail.T, beat: label(tail.i) },
     sure: { uno: avg[0] - elsewhere, lado: avg[0] - avg[8] },
   };
 }
