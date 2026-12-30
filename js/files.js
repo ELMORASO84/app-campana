@@ -23,3 +23,7 @@ export const fileId = (file) => {
 export const putFile = (id, file) => run('readwrite', (s) => s.put(file, id));
 export const getFile = (id) => run('readonly', (s) => s.get(id));
 export const deleteFile = (id) => run('readwrite', (s) => s.delete(id));
+// Borra los archivos que ya no están en la lista, para no ocupar espacio.
+export async function cleanFiles(keep) {
+  for (const id of await run('readonly', (s) => s.getAllKeys())) if (!keep.includes(id)) await deleteFile(id);
+}

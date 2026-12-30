@@ -51,12 +51,15 @@ const save = () => write(PREFS, prefs);
 const engine = new Engine();
 engine.offset = prefs.offset;
 
+const UNDO = 7000; // milisegundos para arrepentirse de eliminar
 let toastTimer;
-function toast(text) {
-  $('toast').textContent = text;
+function toast(text, undo) {
+  $('toast-text').textContent = text;
+  $('toast-undo').hidden = !undo;
+  $('toast-undo').onclick = () => { $('toast').hidden = true; undo(); };
   $('toast').hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2600);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? UNDO : 2600);
 }
 
 // ---- Mezcla de Practicar ----
@@ -461,12 +464,30 @@ $('calibrate').onclick = () => run(() => {
 // ---- Canciones ----
 const video = createVideo({ $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast, setNivel: (v) => setNivel(v) });
 
+const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
+function removeSong(id) {
+  const back = video.remove(id);
+  if (!back) return;
+  renderSongs();
+  // El archivo se borra cuando ya no se puede deshacer.
+  setTimeout(() => video.cleanFile(id), UNDO + 500);
+  toast('Canción eliminada', () => { back(); renderSongs(); });
+}
 function renderSongs() {
   $('song-list').replaceChildren(...SONGS.map((song) => make('a', { href: `#canciones/${song.id}` },
     make('span', { textContent: song.name }, make('small', { textContent: `${song.speed}, ${song.bpm} BPM` })))));
-  $('my-songs').replaceChildren(...video.songs.map((song) => make('a', { href: `#canciones/video/${song.id}` },
-    make('span', { textContent: song.title || 'Canción sin nombre' },
-      make('small', { textContent: isFileId(song.id) ? 'En el celular' : 'YouTube' })))));
+  $('mine').hidden = !video.songs.length;
+  $('my-songs').replaceChildren(...video.songs.map((song) => {
+    const title = song.title || 'Canción sin nombre';
+    const place = !isFileId(song.id) ? 'YouTube' : song.size ? `En el celular, ${Math.max(0.1, song.size / 1e6).toFixed(1).replace('.', ',')} MB` : 'En el celular';
+    const trash = make('button', { type: 'button', className: 'trash', innerHTML: TRASH, onclick: () => removeSong(song.id) });
+    trash.setAttribute('aria-label', `Eliminar ${title}`);
+    return make('div', {},
+      make('a', { href: `#canciones/video/${song.id}` },
+        make('span', { textContent: title },
+          make('small', { textContent: `${place}. ${song.anchors.length ? 'Ritmo listo' : 'Falta escucharla'}` }))),
+      trash);
+  }));
 }
 $('ideas').append(...IDEAS.map((name) => make('a', {
   textContent: name, target: '_blank', rel: 'noopener',
@@ -492,8 +513,10 @@ $('f-pick').onchange = async (e) => {
   }
 };
 $('v-remove').onclick = () => {
-  video.remove(location.hash.split('/')[2]);
+  const id = location.hash.split('/')[2];
   location.hash = '#canciones';
+  // Cambiar de pantalla oculta los avisos; se elimina cuando ya cambió.
+  addEventListener('hashchange', () => setTimeout(() => removeSong(id)), { once: true });
 };
 $('v-share').onclick = () => share('Toca la campana conmigo en esta canción', video.link());
 

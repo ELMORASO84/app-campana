@@ -4,7 +4,7 @@
 import { eventsAt, lane } from './patterns.js';
 import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, fitTaps, inChorus, markOne, nextStep, shift, thin, videoId } from './grid.js';
 import { analyzeFile, analyzeInBackground, openMicrophone } from './ear.js';
-import { deleteFile, getFile, isFileId } from './files.js';
+import { cleanFiles, deleteFile, getFile, isFileId } from './files.js';
 import { SURE, rotate } from './listen.js';
 import { createPhrase } from './phrase.js';
 import { bellLabel, createTimeline } from './timeline.js';
@@ -61,11 +61,15 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   const timeline = createTimeline($('v-timeline'));
   const phrase = createPhrase($('v-phrase'));
   let songs = {};
-  try { songs = JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { /* sin canciones */ }
+  try {
+    songs = JSON.parse(localStorage.getItem(STORE)) ?? {};
+    cleanFiles(Object.keys(songs)).catch(() => {});
+  } catch { /* sin canciones */ }
   let song = null, player = null, clock = null, timer, frame, taps = [], mode = 'listen', mic = null, hearing = null, learned = false, cursor = 0, token = null;
 
   const store = () => {
-    if (song?.anchors.length) songs[song.id] = song;
+    // Lo que ya tiene ritmo se guarda solo, para no perder lo escuchado.
+    if (song && (song.anchors.length || songs[song.id])) songs[song.id] = song;
     try { localStorage.setItem(STORE, JSON.stringify(songs)); } catch { /* modo privado */ }
   };
   // Solo descansa en el verso si la persona lo pidió y ya marcó algún coro.
@@ -83,6 +87,10 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   function render() {
     const file = isFileId(song.id);
     const marking = mode !== 'ready';
+    const saved = !!songs[song.id];
+    $('v-save').textContent = saved ? 'Guardada en Mis canciones ✓' : 'Guardar en Mis canciones';
+    $('v-save').disabled = saved;
+    $('v-remove').hidden = !saved;
     $('v-listen').hidden = mode !== 'listen';
     $('v-hand').hidden = mode !== 'hand';
     $('v-tools').hidden = marking;
@@ -102,7 +110,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
         : 'Encontré el ritmo y el 1. Si aun así la campana se siente corrida, prueba otra.';
       if (song.until) {
         const s = Math.round(song.until);
-        $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, escúchala completa en «Ajustar».`;
+        $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, ábrela en «Ajustar» y escúchala completa.`;
       }
     }
     const bell = lane('campana', { nivel: prefs.nivel, clave: song.clave || '2-3' });
@@ -184,6 +192,9 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     if (token !== mine) return;
     if (!file) { status('Esta canción ya no está en la app. Vuelve a escogerla.'); return; }
     song.title ||= file.name.replace(/\.\w+$/, '');
+    song.size = file.size;
+    songs[song.id] = song;
+    store();
     const audio = Object.assign(new Audio(), { controls: true, preservesPitch: true });
     const url = URL.createObjectURL(file);
     audio.src = url;
@@ -344,7 +355,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
         stopMic();
         learn(found, true);
         status('¡Lista! Ya puedes ponerte los audífonos');
-        toast('Ritmo guardado');
+        toast('Guardada en Mis canciones');
         return;
       }
       if (busy || heard < nextTry) return;
@@ -370,6 +381,12 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   $('v-hear').onclick = () => {
     if (!mic) { (isFileId(song.id) ? hearFile() : hearVideo()); return; }
     mic.finish = true;
+  };
+  $('v-save').onclick = () => {
+    songs[song.id] = song;
+    store();
+    render();
+    toast('Guardada en Mis canciones');
   };
   $('v-relisten').onclick = () => (isFileId(song.id) ? hearFile() : hearVideo());
   $('v-by-hand').onclick = $('v-again').onclick = () => {
@@ -453,9 +470,18 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
 
   return {
     open, close, videoId, decodeSong,
-    get songs() { return Object.values(songs); },
+    get songs() { return Object.values(songs).reverse(); },
     find: (id) => songs[id],
-    remove(id) { if (isFileId(id)) deleteFile(id).catch(() => {}); delete songs[id]; song = null; store(); },
+    // Devuelve cómo deshacerlo.
+    remove(id) {
+      const gone = songs[id];
+      if (!gone) return null;
+      delete songs[id];
+      if (song?.id === id) song = null;
+      store();
+      return () => { songs[id] = gone; store(); };
+    },
+    cleanFile(id) { if (isFileId(id) && !songs[id]) deleteFile(id).catch(() => {}); },
     link: () => `${new URL('./', location.href).href}#canciones/video/${encodeSong(song)}`,
     get ready() { return !!song?.anchors.length; },
     refresh: () => song && render(),

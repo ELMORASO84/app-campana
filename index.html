@@ -65,6 +65,11 @@
     </section>
 
     <section id="canciones" class="view" aria-label="Canciones" hidden>
+      <div id="mine" hidden>
+        <h2>Mis canciones</h2>
+        <div id="my-songs" class="list"></div>
+        <p class="fine">Las de YouTube guardan el enlace y el ritmo, no el audio: necesitan internet. Las del celular suenan sin internet.</p>
+      </div>
       <h2>Para empezar</h2>
       <p>Canciones hechas para esta app. Te avisan cuándo escuchar y cuándo entrar.</p>
       <div id="song-list" class="list"></div>
@@ -75,7 +80,6 @@
         <input id="v-url" type="text" inputmode="url" autocomplete="off" placeholder="O pega un enlace de YouTube" aria-label="Enlace de YouTube">
         <button type="submit">Abrir</button>
       </form>
-      <div id="my-songs" class="list"></div>
       <h3>Ideas para buscar</h3>
       <div id="ideas" class="ideas"></div>
     </section>
@@ -86,6 +90,7 @@
       <p id="v-status" class="status" role="status"></p>
       <div id="v-phrase" class="phrase" hidden></div>
       <div id="v-timeline" class="timeline" role="img"></div>
+      <button id="v-save" class="big soft" type="button">Guardar en Mis canciones</button>
       <div id="v-listen">
         <p id="v-listen-text"></p>
         <button id="v-hear" class="big" type="button">Escuchar la canción</button>
@@ -100,6 +105,17 @@
           <p id="v-sure"></p>
           <button id="v-other" class="big soft" type="button">¿Suena corrida? Probar otra</button>
         </div>
+        <button id="v-one" class="big" type="button">El 1 es ¡ahora!</button>
+        <div class="pair">
+          <button type="button" data-shift="1">Va atrasado: +1</button>
+          <button type="button" data-shift="-1">Va adelantado: −1</button>
+        </div>
+        <fieldset class="seg wide">
+          <legend>Clave: prueba las dos y quédate con la que no pelea con la canción. La campana cambia con ella</legend>
+          <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
+          <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
+          <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
+        </fieldset>
         <fieldset class="seg wide">
           <legend>¿Qué vas a tocar?</legend>
           <label><input type="radio" name="v-nivel" value="boca"><span>Solo boca</span></label>
@@ -126,25 +142,13 @@
             <button type="button" data-nudge="0.03">Tarde: adelantarla un poquito</button>
             <button type="button" data-nudge="-0.03">Temprano: atrasarla un poquito</button>
           </div>
-          <p class="fine">El 1 está en otro lugar:</p>
-          <button id="v-one" class="big soft" type="button">El 1 es ¡ahora!</button>
-          <div class="pair">
-            <button type="button" data-shift="1">Va atrasado: +1</button>
-            <button type="button" data-shift="-1">Va adelantado: −1</button>
-          </div>
-          <fieldset class="seg wide">
-            <legend>Oír la clave encima (la campana cambia con ella)</legend>
-            <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
-            <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
-            <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
-          </fieldset>
-          <div class="pair">
-            <button id="v-relisten" type="button">Escuchar otra vez</button>
-            <button id="v-again" type="button">Marcar el paso yo</button>
-          </div>
-          <p class="fine">Velocidad encontrada: <strong id="v-bpm"></strong></p>
+          <button id="v-relisten" class="big soft" type="button">Escuchar la canción otra vez</button>
         </details>
-        <button id="v-share" class="big soft" type="button">Compartir esta canción con el ritmo listo</button>
+        <div class="pair">
+          <button id="v-again" type="button">Se corrió: marcar el paso otra vez</button>
+          <button id="v-share" type="button">Compartir con mis marcas</button>
+        </div>
+        <p class="fine">Velocidad marcada: <strong id="v-bpm"></strong></p>
       </div>
       <fieldset class="seg wide">
         <legend>Velocidad de la canción</legend>
@@ -152,7 +156,7 @@
         <label><input type="radio" name="v-rate" value="0.75"><span>Lento</span></label>
         <label><input type="radio" name="v-rate" value="1" checked><span>Normal</span></label>
       </fieldset>
-      <p class="fine"><span id="v-web"><a id="v-open" target="_blank" rel="noopener">Abrir en YouTube</a> · </span><button id="v-remove" class="link" type="button">Quitar de mis canciones</button></p>
+      <p class="fine"><span id="v-web"><a id="v-open" target="_blank" rel="noopener">Abrir en YouTube</a> </span><button id="v-remove" class="link" type="button">Eliminar de Mis canciones</button></p>
     </section>
 
     <section id="practicar" class="view" aria-label="Practicar" hidden>
@@ -314,7 +318,7 @@
     </nav>
   </div>
 
-  <p id="toast" class="toast" role="status" hidden></p>
+  <p id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo" type="button">Deshacer</button></p>
   <noscript>Esta app necesita JavaScript para sonar.</noscript>
   <script type="module" src="js/app.js"></script>
 </body>
