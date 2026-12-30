@@ -1,4 +1,4 @@
-import { lane } from './patterns.js';
+import { adornoAt, lane, nextAdorno } from './patterns.js';
 import { voiceAt } from './engine.js';
 import { judgeEntry, judgePattern } from './judge.js';
 
@@ -11,7 +11,16 @@ export function perform({ engine, ui, piece, guide, finish }) {
   const plan = sections.flatMap((section) => Array.from({ length: section.cycles }, (_, i) => ({ section, i })));
   const same = lane('campana', { nivel });
   // Golpes de una vuelta. Con adornos cambian de una a otra; null es una vuelta libre.
-  const marksAt = (cycle) => (piece.lap ? piece.lap(plan[cycle].i) : same);
+  // En las canciones los adornos caen en la última vuelta de cada parte.
+  const first = plan.findIndex((p) => p.section.play);
+  const extra = (cycle) => (piece.adornos && plan[cycle].section.play ? adornoAt(cycle - first, { nivel }) : null);
+  const marksAt = (cycle) => (piece.lap ? piece.lap(plan[cycle].i) : extra(cycle)?.marks ?? same);
+  function upcoming(cycle) {
+    for (let c = cycle; piece.adornos && c < plan.length; c++) {
+      if (extra(c)) return { ...nextAdorno(c - first, { nivel }), phase: ['ahora', 'ya'][c - cycle] ?? 'luego' };
+    }
+    return null;
+  }
   const free = (cycle) => !!plan[cycle]?.section.play && !marksAt(cycle);
   const hits = [];
 
@@ -43,7 +52,7 @@ export function perform({ engine, ui, piece, guide, finish }) {
     }[entry.kind];
     const lines = [`Acertaste ${score.good} de ${score.total} golpes.`];
     const total = (list) => judgePattern(judged, list, sd);
-    if (piece.fill) {
+    if (piece.fill || piece.adornos) {
       const fills = total(targets.filter((t) => plan[t.cycle].i % 4 === 3));
       lines.push(`En los adornos, ${fills.good} de ${fills.total}.`);
     } else if (piece.lap) {
@@ -89,6 +98,7 @@ export function perform({ engine, ui, piece, guide, finish }) {
         const turn = !!piece.lap && i % 4 === 3 && (section.play || section.bell);
         if (piece.lap) ui.showLap(turn);
         ui.showStep(step, !!section.play);
+        if (piece.adornos) ui.adorno(upcoming(cycle), step);
         const next = plan[cycle + 1]?.section;
         const last = i === section.cycles - 1;
         const beat = Math.floor(step / 2) + 1;

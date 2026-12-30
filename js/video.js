@@ -2,8 +2,9 @@
 // Un archivo se analiza directo. El navegador no entrega el audio de un video de YouTube, así que
 // la app lo oye una vez por el micrófono y guarda el ritmo; marcar el paso a mano queda de respaldo.
 import { voiceAt } from './engine.js';
-import { eventsAt, lane } from './patterns.js';
-import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, extend, fitTaps, inChorus, markOne, nextStep, shift, speedUp, thin, videoId } from './grid.js';
+import { createAdorno } from './adorno.js';
+import { adornoAt, eventsAt, lane, nextAdorno } from './patterns.js';
+import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, extend, fitTaps, inChorus, lapAt, markOne, nextStep, shift, speedUp, thin, videoId } from './grid.js';
 import { analyzeFile, openLive } from './ear.js';
 import { cleanFiles, deleteFile, getFile, isFileId } from './files.js';
 import { GENRES, rotate } from './listen.js';
@@ -61,6 +62,7 @@ function createClock(player) {
 export function createVideo({ $, engine, prefs, toast, setNivel }) {
   const timeline = createTimeline($('v-timeline'));
   const phrase = createPhrase($('v-phrase'));
+  const sign = createAdorno($('v-adorno'));
   let songs = {};
   try {
     songs = JSON.parse(localStorage.getItem(STORE)) ?? {};
@@ -77,6 +79,17 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   const dance = () => !!song.genre && song.genre !== 'salsa';
   const stepping = () => dance() && prefs.paso !== false;
   const level = () => (stepping() ? song.genre : prefs.nivel);
+  const bellNow = () => ({ nivel: level(), clave: song.clave || '2-3' });
+  // Los adornos son de salsa: no se mezclan con la marcación de bachata y merengue.
+  const adorning = () => !!prefs.adornos && !stepping() && mode === 'ready' && song.anchors.length > 0;
+  function showAdorno(lap, step, on) {
+    const next = adorning() ? nextAdorno(lap, bellNow()) : null;
+    if (next && !on) next.phase = 'luego';
+    sign.show(next, step);
+    const now = next?.phase === 'ahora';
+    $('v-phrase').classList.toggle('descansa', now);
+    $('v-timeline').classList.toggle('descansa', now);
+  }
   // Solo descansa en el verso si la persona lo pidió y ya marcó algún coro.
   const byChorus = () => prefs.parte === 'coro' && song.marks.length > 0;
   const playing = () => player?.getPlayerState?.() === 1;
@@ -131,6 +144,9 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     phrase.draw(!marking && words ? bell : null);
     // Los 8 tiempos solo hacen falta para comparar con la clave o tocar solo boca.
     $('v-timeline').hidden = marking || (words && !song.clave);
+    $('v-adornos').checked = !!prefs.adornos;
+    $('v-adornos').parentElement.hidden = stepping();
+    showAdorno(0, -1, false);
     document.querySelectorAll('[name=v-clave]').forEach((i) => { i.checked = i.value === song.clave; });
     document.querySelectorAll('[name=v-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
     $('v-coros').hidden = prefs.parte !== 'coro';
@@ -173,7 +189,8 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
       if (song.clave) channels.push('clave');
       const when = engine.now + (time - v) / clock.rate - late;
       if (when < engine.now) continue;
-      for (const e of [...eventsAt(0, step, channels, { nivel: level(), clave: song.clave || '2-3' }), ...(prefs.voz ? voiceAt(step) : [])]) engine.playAt(e, when);
+      const marks = adorning() ? adornoAt(lapAt(song.anchors, time), bellNow())?.marks : null;
+      for (const e of [...eventsAt(0, step, channels, { ...bellNow(), marks }), ...(prefs.voz ? voiceAt(step) : [])]) engine.playAt(e, when);
     }
   }
 
@@ -186,6 +203,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     const on = !has || inChorus(song.marks, v + 0.05);
     const step = Math.floor(beatAt(song.anchors, v) * 2);
     timeline.show(step);
+    if (prefs.adornos) showAdorno(lapAt(song.anchors, v), step, on);
     if (on) phrase.show(step);
     else phrase.reset();
     const soon = !on && inChorus(song.marks, v + 8 * song.anchors[0].T);
@@ -577,6 +595,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   document.querySelectorAll('[name=v-rate]').forEach((i) => { i.onchange = () => player?.setPlaybackRate?.(+i.value); });
   document.querySelectorAll('[name=v-parte]').forEach((i) => { i.onchange = () => { prefs.parte = i.value; engine.unlock(); update({}); }; });
   $('v-voice').onchange = (e) => { prefs.voz = e.target.checked; engine.unlock(); update({}); };
+  $('v-adornos').onchange = (e) => { prefs.adornos = e.target.checked; engine.unlock(); update({}); };
   $('v-bell').onchange = (e) => { prefs.videoBell = e.target.checked; engine.unlock(); update({}); };
   for (const [id, coro] of [['v-coro', true], ['v-verso', false]]) {
     $(id).addEventListener('pointerdown', (e) => {

@@ -1,10 +1,11 @@
 import { Engine } from './engine.js';
-import { eventsAt, lane } from './patterns.js';
+import { eventsAt, lane, nextAdorno } from './patterns.js';
 import { LESSONS, MODULES, ORDER, PASS, createActivity, moduleGrade, pendingBefore } from './lessons.js';
 import { SONGS, songEvents, songSections } from './songs.js';
 import { median, nearest } from './judge.js';
 import { perform } from './perform.js';
 import { createPhrase } from './phrase.js';
+import { createAdorno } from './adorno.js';
 import { bellLabel, createTimeline } from './timeline.js';
 import { fileId, isFileId, putFile } from './files.js';
 import { createLive } from './live.js';
@@ -156,7 +157,7 @@ function setRunning(on) {
   $('play').setAttribute('aria-label', on ? 'Parar' : 'Tocar');
   $('g-start').textContent = on ? 'Parar' : 'Empezar';
   $('jugar').classList.toggle('sonando', on);
-  document.querySelectorAll('[name=g-nivel], [name=g-parte], #g-guide').forEach((node) => { node.disabled = on; });
+  document.querySelectorAll('[name=g-nivel], [name=g-parte], #g-guide, #g-adornos').forEach((node) => { node.disabled = on; });
   const mine = ++session;
   wakeLock?.release().catch(() => {});
   wakeLock = null;
@@ -371,7 +372,14 @@ function showLap(turn) {
   if (fill) rows.push({ name: 'Adorno', marks: fill, off: turn === false });
   gameLine.draw(rows, `${bellLabel(at(0))}${fill ? `. Adorno: ${bellLabel(fill)}` : ''}`);
 }
-const ui = { status, showStep, showLap, flash, hideCount, choices, finish };
+const gameAdorno = createAdorno($('g-adorno'));
+// El dibujo de la vuelta normal se apaga mientras suena un adorno.
+function adorno(next, step) {
+  gameAdorno.show(next, step);
+  $('g-phrase').classList.toggle('descansa', next?.phase === 'ahora');
+  $('g-timeline').classList.toggle('descansa', next?.phase === 'ahora');
+}
+const ui = { status, showStep, showLap, adorno, flash, hideCount, choices, finish };
 const isEar = () => game.type === 'quiz' || game.type === 'echo';
 const gameNivel = () => (game.kind === 'song' ? prefs.nivel : game.lesson.piece?.nivel);
 
@@ -383,6 +391,7 @@ function prepareGame() {
   $('stage-jugar').hidden = game.type === 'quiz';
   $('g-delay').hidden = true;
   const nivel = gameNivel();
+  adorno(game.kind === 'song' && prefs.adornos ? nextAdorno(0, { nivel }) : null);
   game.timeline = !!nivel || !!game.lesson?.help || game.type === 'pulse';
   const everyBeat = Array.from({ length: 16 }, (_, i) => (i % 2 ? null : 'B'));
   const onlyOne = Array.from({ length: 16 }, (_, i) => (i ? null : 'B'));
@@ -414,7 +423,8 @@ function openGame(next) {
   document.querySelectorAll('[name=g-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
   $('g-guide-row').hidden = game.type !== 'perform';
   $('g-guide').checked = kind === 'song';
-  $('g-voice-row').hidden = kind !== 'song';
+  $('g-voice-row').hidden = $('g-adornos-row').hidden = kind !== 'song';
+  $('g-adornos').checked = !!prefs.adornos;
   $('g-voice').checked = !!prefs.voz;
   document.querySelectorAll('[name=g-nivel]').forEach((i) => { i.checked = i.value === prefs.nivel; });
   prepareGame();
@@ -427,7 +437,7 @@ function startGame() {
     engine.setMix({});
     if (game.type === 'perform') {
       const piece = game.kind === 'song'
-        ? { nivel: prefs.nivel, sections: songSections(prefs.parte), source: (c, s, section) => songEvents(game.song, c, s, section, {}), voice: () => prefs.voz }
+        ? { nivel: prefs.nivel, sections: songSections(prefs.parte), source: (c, s, section) => songEvents(game.song, c, s, section, {}), voice: () => prefs.voz, adornos: !!prefs.adornos }
         : game.lesson.piece;
       activity = perform({ engine, ui, piece, guide: $('g-guide').checked, finish });
     } else activity = createActivity(game.lesson, { engine, ui });
@@ -484,6 +494,7 @@ const video = createVideo(tools);
 const live = createLive(tools);
 
 const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
+$('g-adornos').onchange = (e) => { prefs.adornos = e.target.checked; save(); prepareGame(); };
 $('g-voice').onchange = (e) => { prefs.voz = e.target.checked; save(); };
 function removeSong(id) {
   const back = video.remove(id);
