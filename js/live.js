@@ -3,14 +3,16 @@ import { eventsAt, lane } from './patterns.js';
 import { voiceAt } from './engine.js';
 import { openLive } from './ear.js';
 import { createFollower } from './follow.js';
+import { createTabs } from './tabs.js';
 import { createPhrase } from './phrase.js';
 import { bellLabel, createTimeline } from './timeline.js';
 
 const FAR = 20; // segundos que se recuerda el último retraso medido
 
-export function createLive({ $, engine, prefs, toast, setNivel }) {
+export function createLive({ $, applyVolumes, engine, prefs, toast, setNivel }) {
   const phrase = createPhrase($('l-phrase'));
   const timeline = createTimeline($('l-timeline'));
+  createTabs($('l-tabs'));
   let follower = createFollower();
   const genre = () => prefs.genero ?? 'salsa';
   const level = () => (genre() === 'salsa' ? prefs.nivel : genre()); // qué toca la campana
@@ -29,7 +31,9 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
   function render() {
     $('l-go').textContent = input ? 'Parar' : 'Empezar a escuchar';
     $('l-go').classList.toggle('soft', !!input);
-    $('l-tools').hidden = !input || !follower.line;
+    $('l-tools').hidden = $('l-rhythm').hidden = !input || !follower.line;
+    $('l-wait').hidden = !$('l-rhythm').hidden;
+    $('l-hint').hidden = !!input;
     $('l-count').parentElement.hidden = !input;
     $('l-bell').checked = prefs.liveBell !== false;
     $('l-voice').checked = prefs.liveVoice !== false;
@@ -120,7 +124,7 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
     try {
       await engine.unlock();
       engine.silence();
-      engine.setMix({});
+      applyVolumes();
       await engine.voicesReady;
       const opened = await openLive(engine.ctx, engine.output, {
         genre: genre(),

@@ -36,6 +36,7 @@ HTML, CSS y JavaScript sin dependencias ni compilación.
 | `js/files.js` | Guarda las canciones del celular dentro de la app |
 | `js/phrase.js` | Dibujo del patrón: entrada y vuelta |
 | `js/adorno.js` | Letrero del adorno que viene en una canción |
+| `js/tabs.js` | Pestañas de opciones |
 | `js/timeline.js` | Dibujo de los 8 tiempos |
 | `js/judge.js` | Decide si un golpe cayó a tiempo |
 | `js/updates.js` | Consulta `version.json` y aplica actualizaciones |

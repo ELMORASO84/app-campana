@@ -54,23 +54,10 @@
       <a id="back" class="back" href="#aprender"></a>
       <h2 id="g-title"></h2>
       <p id="g-text"></p>
-      <fieldset id="g-nivel" class="seg wide">
-        <legend>¿Qué vas a tocar?</legend>
-        <label><input type="radio" name="g-nivel" value="boca"><span>Solo boca</span></label>
-        <label><input type="radio" name="g-nivel" value="completa"><span>Patrón actual</span></label>
-        <label><input type="radio" name="g-nivel" value="antigua"><span>Forma antigua</span></label>
-      </fieldset>
-      <fieldset id="g-parte" class="seg wide">
-        <legend>¿Cuándo tocas la campana?</legend>
-        <label><input type="radio" name="g-parte" value="toda"><span>Toda la canción</span></label>
-        <label><input type="radio" name="g-parte" value="coro"><span>Solo en el coro</span></label>
-      </fieldset>
       <label id="g-guide-row" class="switch">
         <input id="g-guide" type="checkbox">
         <span><strong>Que la app toque conmigo</strong><br>Suena la campana para que la sigas</span>
       </label>
-      <label id="g-adornos-row" class="switch"><input id="g-adornos" type="checkbox"><span><strong>Meter adornos</strong><br>Uno cada cuatro vueltas. La pantalla dice cuál viene y qué golpes lleva</span></label>
-      <label id="g-voice-row" class="switch"><input id="g-voice" type="checkbox"><span><strong>Voz que dice «uno» y «cinco»</strong><br>Los tiempos fuertes, durante toda la canción</span></label>
       <p id="g-status" class="status" role="status"></p>
       <div id="g-choices" class="choices"></div>
       <button id="g-start" class="big" type="button">Empezar</button>
@@ -79,6 +66,32 @@
       <div id="g-phrase" class="phrase" hidden></div>
       <div id="g-timeline" class="timeline" role="img"></div>
       <div id="g-result" class="result" role="status" hidden></div>
+      <div id="g-options">
+        <div id="g-tabs" class="tabs" role="tablist"><button type="button" data-tab="g-p-campana">Campana</button><button type="button" data-tab="g-p-sonido">Sonido</button></div>
+        <div id="g-p-campana" class="panel">
+          <p id="g-lock" class="fine">Para cambiar lo que tocas, primero para la canción.</p>
+          <fieldset id="g-nivel" class="seg wide">
+        <legend>¿Qué vas a tocar?</legend>
+        <label><input type="radio" name="g-nivel" value="boca"><span>Solo boca</span></label>
+        <label><input type="radio" name="g-nivel" value="completa"><span>Patrón actual</span></label>
+        <label><input type="radio" name="g-nivel" value="antigua"><span>Forma antigua</span></label>
+      </fieldset>
+          <fieldset id="g-parte" class="seg wide">
+        <legend>¿Cuándo tocas la campana?</legend>
+        <label><input type="radio" name="g-parte" value="toda"><span>Toda la canción</span></label>
+        <label><input type="radio" name="g-parte" value="coro"><span>Solo en el coro</span></label>
+      </fieldset>
+          <label id="g-adornos-row" class="switch"><input id="g-adornos" type="checkbox"><span><strong>Meter adornos</strong><br>Uno cada cuatro vueltas. La pantalla dice cuál viene y qué golpes lleva</span></label>
+        </div>
+        <div id="g-p-sonido" class="panel">
+          <div id="g-vol" class="vols">
+        <p>Volumen</p>
+        <label class="vol"><span>Canción</span><input type="range" data-vol="cancion" min="0" max="100" step="5" aria-label="Volumen de la canción"><output></output></label>
+        <label class="vol"><span>Campana</span><input type="range" data-vol="campana" min="0" max="200" step="5" aria-label="Volumen de la campana"><output></output></label>
+      </div>
+          <label id="g-voice-row" class="switch"><input id="g-voice" type="checkbox"><span><strong>Voz que dice «uno» y «cinco»</strong><br>Los tiempos fuertes, durante toda la canción</span></label>
+        </div>
+      </div>
       <p id="g-delay" class="fine">¿Sientes que tocas bien y la app dice que no? <button id="calibrate" class="link" type="button">Ajustar el sonido a tu celular</button>. Los audífonos Bluetooth suenan tarde: mejor usa el parlante.</p>
     </section>
 
@@ -117,43 +130,56 @@
       <div id="l-phrase" class="phrase" hidden></div>
       <div id="l-timeline" class="timeline" role="img" hidden></div>
       <button id="l-go" class="big" type="button">Empezar a escuchar</button>
-      <p class="fine">Pon la música en un parlante o en otro equipo. En unos 10 o 20 segundos la app encuentra el ritmo y sigue oyendo para corregirse sola. Lo que oye no sale de tu celular.</p>
-      <p class="fine">Con audífonos también sirve, si la canción suena en un parlante: la campana y la voz van a tus audífonos. Si la canción solo suena en los audífonos, la app no la puede oír.</p>
-      <label class="switch"><input id="l-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú o para bailar</span></label>
-      <label class="switch"><input id="l-voice" type="checkbox"><span><strong>Voz que dice «uno» y «cinco»</strong><br>Los tiempos fuertes, durante toda la canción</span></label>
+      <p id="l-hint" class="fine">Pon la música en un parlante o en otro equipo. En unos 10 o 20 segundos la app encuentra el ritmo.</p>
       <div id="l-tools" hidden>
         <button id="l-one" class="big" type="button">El 1 es ¡ahora!</button>
         <div class="pair">
           <button type="button" data-live-shift="1">Va atrasado: +1</button>
           <button type="button" data-live-shift="-1">Va adelantado: −1</button>
         </div>
-        <div class="pair">
-          <button type="button" data-live-nudge="0.03">Suena tarde: adelantarla un poquito</button>
-          <button type="button" data-live-nudge="-0.03">Suena temprano: atrasarla un poquito</button>
-        </div>
-        <p id="l-note" class="fine">En este ritmo el 1 y el 5 suenan casi igual y la app los puede cambiar. La campana es una marcación sencilla del paso.</p>
-        <button id="l-five" class="big soft" type="button">Cambiar el 1 por el 5</button>
-        <button id="l-again" class="big soft" type="button">Buscar el 1 de nuevo</button>
-        <p class="fine">Velocidad: <strong id="l-bpm"></strong></p>
       </div>
-      <fieldset id="l-niveles" class="seg wide">
+      <div id="l-tabs" class="tabs" role="tablist"><button type="button" data-tab="l-p-campana">Campana</button><button type="button" data-tab="l-p-sonido">Sonido</button><button type="button" data-tab="l-p-ritmo">Ritmo</button></div>
+      <div id="l-p-campana" class="panel">
+        <fieldset id="l-niveles" class="seg wide">
         <legend>¿Qué vas a tocar?</legend>
         <label><input type="radio" name="l-nivel" value="boca"><span>Solo boca</span></label>
         <label><input type="radio" name="l-nivel" value="completa"><span>Patrón actual</span></label>
         <label><input type="radio" name="l-nivel" value="antigua"><span>Forma antigua</span></label>
       </fieldset>
+        <label class="switch"><input id="l-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú o para bailar</span></label>
+      </div>
+      <div id="l-p-sonido" class="panel">
+        <div class="vols">
+        <p>Volumen. El de la canción se cambia en el equipo donde suena</p>
+        <label class="vol"><span>Campana</span><input type="range" data-vol="campana" min="0" max="200" step="5" aria-label="Volumen de la campana"><output></output></label>
+      </div>
+        <label class="switch"><input id="l-voice" type="checkbox"><span><strong>Voz que dice «uno» y «cinco»</strong><br>Los tiempos fuertes, durante toda la canción</span></label>
+      </div>
+      <div id="l-p-ritmo" class="panel">
+        <p id="l-wait" class="fine">Estas opciones salen cuando la app encuentre el ritmo.</p>
+        <div id="l-rhythm" hidden>
+          <p id="l-note" class="fine">En este ritmo el 1 y el 5 suenan casi igual y la app los puede cambiar. La campana es una marcación sencilla del paso.</p>
+          <button id="l-five" class="big soft" type="button">Cambiar el 1 por el 5</button>
+          <button id="l-again" class="big soft" type="button">Buscar el 1 de nuevo</button>
+          <div class="pair">
+            <button type="button" data-live-nudge="0.03">Suena tarde: adelantarla un poquito</button>
+            <button type="button" data-live-nudge="-0.03">Suena temprano: atrasarla un poquito</button>
+          </div>
+          <p class="fine">Velocidad: <strong id="l-bpm"></strong></p>
+        </div>
+      </div>
+      <details class="more">
+        <summary>Audífonos y otras dudas</summary>
+        <p class="fine">Con audífonos también sirve, si la canción suena en un parlante: la campana y la voz van a tus audífonos. Si la canción solo suena en los audífonos, la app no la puede oír.</p>
+        <p class="fine">La app sigue oyendo para corregirse sola. Lo que oye no sale de tu celular.</p>
+      </details>
     </section>
 
     <section id="video" class="view" aria-label="Tu canción" hidden>
-      <a class="back" href="#canciones">Canciones</a>
-      <div id="v-frame" class="frame"></div>
-      <p id="v-status" class="status" role="status"></p>
-      <div id="v-adorno" class="adorno" hidden></div>
-      <div id="v-phrase" class="phrase" hidden></div>
-      <div id="v-timeline" class="timeline" role="img"></div>
-      <button id="v-save" class="big soft" type="button">Guardar en Mis canciones</button>
-      <details id="v-change" class="change">
-        <summary class="big soft">Cambiar de canción</summary>
+      <div class="head">
+        <a class="back" href="#canciones">Canciones</a>
+        <details id="v-change" class="change">
+        <summary class="chip">Cambiar de canción</summary>
         <label class="big file">Escoger una canción del celular<input class="pick" type="file" accept="audio/*"></label>
         <form class="paste">
           <input type="text" inputmode="url" autocomplete="off" placeholder="O pega un enlace de YouTube" aria-label="Enlace de YouTube">
@@ -161,6 +187,12 @@
         </form>
         <div id="v-others" class="list"></div>
       </details>
+      </div>
+      <div id="v-frame" class="frame"></div>
+      <p id="v-status" class="status" role="status"></p>
+      <div id="v-adorno" class="adorno" hidden></div>
+      <div id="v-phrase" class="phrase" hidden></div>
+      <div id="v-timeline" class="timeline" role="img"></div>
       <div id="v-listen">
         <p id="v-listen-text"></p>
         <button id="v-hear" class="big" type="button">Escuchar la canción</button>
@@ -175,34 +207,28 @@
           <p>Sigo oyendo para corregirme sola. Deja la canción en el parlante hasta el final.</p>
           <button id="v-stop" class="big soft" type="button">Dejar de oír y usar audífonos</button>
         </div>
-        <div id="v-auto">
-          <p id="v-sure"></p>
-          <button id="v-other" class="big soft" type="button">¿Suena corrida? Probar otra</button>
-        </div>
         <button id="v-one" class="big" type="button">El 1 es ¡ahora!</button>
-        <p class="fine">¿El 1 cae en otro tiempo? Corre la campana un tiempo</p>
         <div class="pair">
           <button type="button" data-shift="1">Va atrasado: +1</button>
           <button type="button" data-shift="-1">Va adelantado: −1</button>
         </div>
-        <p class="fine">¿La campana va más lenta o más rápida que la canción? Velocidad: <strong id="v-speed"></strong></p>
-        <div class="pair">
-          <button type="button" data-speed="-1">Más lenta</button>
-          <button type="button" data-speed="1">Más rápida</button>
-        </div>
-        <button id="v-speed-back" class="link" type="button" hidden>Volver a la velocidad de antes</button>
+        <div id="v-tabs" class="tabs" role="tablist"><button type="button" data-tab="v-p-sonido">Sonido</button><button type="button" data-tab="v-p-campana">Campana</button><button type="button" data-tab="v-p-ritmo">Ritmo</button><button type="button" data-tab="v-p-mas">Más</button></div>
+      </div>
+      <div id="v-p-sonido" class="panel">
+        <div id="v-vol" class="vols" hidden>
+        <p>Volumen</p>
+        <label class="vol"><span>Canción</span><input type="range" data-vol="cancion" min="0" max="100" step="5" aria-label="Volumen de la canción"><output></output></label>
+        <label class="vol"><span>Campana</span><input type="range" data-vol="campana" min="0" max="200" step="5" aria-label="Volumen de la campana"><output></output></label>
+        <p id="v-vol-note" class="fine" hidden>Mientras oigo la canción, ella suena completa. Después vuelve a tu volumen.</p>
+      </div>
         <fieldset class="seg wide">
-          <legend>Clave: prueba las dos y quédate con la que no pelea con la canción. La campana cambia con ella</legend>
-          <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
-          <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
-          <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
-        </fieldset>
-        <fieldset id="v-genero" class="seg wide">
-          <legend>¿Qué ritmo es? Cámbialo si me equivoqué</legend>
-          <label><input type="radio" name="v-genero" value="salsa"><span>Salsa</span></label>
-          <label><input type="radio" name="v-genero" value="bachata"><span>Bachata</span></label>
-          <label><input type="radio" name="v-genero" value="merengue"><span>Merengue</span></label>
-        </fieldset>
+        <legend>Velocidad de la canción</legend>
+        <label><input type="radio" name="v-rate" value="0.5"><span>Muy lento</span></label>
+        <label><input type="radio" name="v-rate" value="0.75"><span>Lento</span></label>
+        <label><input type="radio" name="v-rate" value="1" checked><span>Normal</span></label>
+      </fieldset>
+      </div>
+      <div id="v-p-campana" class="panel">
         <fieldset class="seg wide">
           <legend>¿Qué vas a tocar?</legend>
           <label id="v-paso"><input type="radio" name="v-nivel" value="paso"><span>Marcar el paso</span></label>
@@ -210,6 +236,9 @@
           <label><input type="radio" name="v-nivel" value="completa"><span>Patrón actual</span></label>
           <label><input type="radio" name="v-nivel" value="antigua"><span>Forma antigua</span></label>
         </fieldset>
+        <label class="switch"><input id="v-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú</span></label>
+        <label class="switch"><input id="v-adornos" type="checkbox"><span><strong>Meter adornos</strong><br>Uno cada cuatro vueltas. La pantalla dice cuál viene y qué golpes lleva</span></label>
+        <label class="switch"><input id="v-voice" type="checkbox"><span><strong>Voz que dice «uno» y «cinco»</strong><br>Los tiempos fuertes, durante toda la canción</span></label>
         <fieldset class="seg wide">
           <legend>¿Cuándo tocas la campana?</legend>
           <label><input type="radio" name="v-parte" value="toda"><span>Toda la canción</span></label>
@@ -222,31 +251,47 @@
           </div>
           <p class="fine"><span id="v-marks"></span> <button id="v-clear" class="link" type="button">Borrar marcas</button></p>
         </div>
-        <label class="switch"><input id="v-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú</span></label>
-        <label class="switch"><input id="v-adornos" type="checkbox"><span><strong>Meter adornos</strong><br>Uno cada cuatro vueltas. La pantalla dice cuál viene y qué golpes lleva</span></label>
-        <label class="switch"><input id="v-voice" type="checkbox"><span><strong>Voz que dice «uno» y «cinco»</strong><br>Los tiempos fuertes, durante toda la canción</span></label>
-        <details class="more">
-          <summary>¿Suena tarde o temprano? Ajustar</summary>
-          <p class="fine">La campana suena:</p>
-          <div class="pair">
-            <button type="button" data-nudge="0.03">Tarde: adelantarla un poquito</button>
-            <button type="button" data-nudge="-0.03">Temprano: atrasarla un poquito</button>
-          </div>
-          <button id="v-relisten" class="big soft" type="button">Escuchar la canción otra vez</button>
-        </details>
-        <div class="pair">
-          <button id="v-again" type="button">Se corrió: marcar el paso otra vez</button>
-          <button id="v-share" type="button">Compartir con mis marcas</button>
-        </div>
-        <p class="fine">Velocidad marcada: <strong id="v-bpm"></strong></p>
       </div>
-      <fieldset class="seg wide">
-        <legend>Velocidad de la canción</legend>
-        <label><input type="radio" name="v-rate" value="0.5"><span>Muy lento</span></label>
-        <label><input type="radio" name="v-rate" value="0.75"><span>Lento</span></label>
-        <label><input type="radio" name="v-rate" value="1" checked><span>Normal</span></label>
-      </fieldset>
-      <p class="fine"><span id="v-web"><a id="v-open" target="_blank" rel="noopener">Abrir en YouTube</a> </span><button id="v-remove" class="link" type="button">Eliminar de Mis canciones</button></p>
+      <div id="v-p-ritmo" class="panel">
+        <div id="v-auto">
+          <p id="v-sure"></p>
+          <button id="v-other" class="big soft" type="button">¿Suena corrida? Probar otra</button>
+        </div>
+        <fieldset id="v-genero" class="seg wide">
+          <legend>¿Qué ritmo es? Cámbialo si me equivoqué</legend>
+          <label><input type="radio" name="v-genero" value="salsa"><span>Salsa</span></label>
+          <label><input type="radio" name="v-genero" value="bachata"><span>Bachata</span></label>
+          <label><input type="radio" name="v-genero" value="merengue"><span>Merengue</span></label>
+        </fieldset>
+        <p class="fine">¿La campana va más lenta o más rápida que la canción? Velocidad: <strong id="v-speed"></strong></p>
+        <div class="pair">
+          <button type="button" data-speed="-1">Más lenta</button>
+          <button type="button" data-speed="1">Más rápida</button>
+        </div>
+        <button id="v-speed-back" class="link" type="button" hidden>Volver a la velocidad de antes</button>
+        <p class="fine">¿La campana suena un poquito tarde o temprano?</p>
+        <div class="pair">
+          <button type="button" data-nudge="0.03">Tarde: adelantarla un poquito</button>
+          <button type="button" data-nudge="-0.03">Temprano: atrasarla un poquito</button>
+        </div>
+        <fieldset class="seg wide">
+          <legend>Clave: quédate con la que no pelea con la canción</legend>
+          <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
+          <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
+          <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
+        </fieldset>
+      </div>
+      <div id="v-p-mas" class="panel">
+        <button id="v-save" class="big soft" type="button">Guardar en Mis canciones</button>
+        <div id="v-more">
+          <button id="v-relisten" class="big soft" type="button">Escuchar la canción otra vez</button>
+          <div class="pair">
+            <button id="v-again" type="button">Se corrió: marcar el paso otra vez</button>
+            <button id="v-share" type="button">Compartir con mis marcas</button>
+          </div>
+        </div>
+        <p class="fine"><span id="v-web"><a id="v-open" target="_blank" rel="noopener">Abrir en YouTube</a> </span><button id="v-remove" class="link" type="button">Eliminar de Mis canciones</button></p>
+      </div>
     </section>
 
     <section id="practicar" class="view" aria-label="Practicar" hidden>

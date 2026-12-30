@@ -6,6 +6,8 @@ const TICK = 25; // ms entre revisiones
 
 const LEVELS = { clave: 0.6, campana: 0.75, congas: 0.6, cascara: 0.32, bongo: 0.4, bajo: 0.75, pulso: 0.35, piano: 0.24, melodia: 0.3, voz: 0.95 };
 
+const HITS = 0.85;
+
 // Voz grabada. La vocal, que es lo que se siente como el golpe, llega a los 0,12 s del archivo.
 const VOICES = ['uno', 'cinco'];
 const VOICE_LEAD = 0.12;
@@ -33,8 +35,15 @@ export class Engine {
       out.release.value = 0.1;
       const master = ctx.createGain();
       master.gain.value = 0.65; // el compresor de Chrome sube el nivel; esto evita que sature
-      out.connect(master).connect(ctx.destination);
-      this.output = master;
+      // Con la campana al doble la suma puede pasarse: los picos se redondean en vez de reventar.
+      const curve = Float32Array.from({ length: 4097 }, (_, i) => {
+        const x = (i / 4096) * 4 - 2, a = Math.abs(x);
+        return Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18));
+      });
+      const pre = new GainNode(ctx, { gain: 0.5 }); // la curva cubre de −2 a 2
+      const soft = new WaveShaperNode(ctx, { curve });
+      out.connect(master).connect(pre).connect(soft).connect(ctx.destination);
+      this.output = soft;
       for (const [name, level] of Object.entries(LEVELS)) {
         const trim = ctx.createGain();
         trim.gain.value = level;
@@ -44,7 +53,7 @@ export class Engine {
         this.#channels[name] = mix;
       }
       this.#hits = ctx.createGain();
-      this.#hits.gain.value = 0.85;
+      this.#hits.gain.value = HITS * (this.mix?.toque ?? 1);
       this.#hits.connect(out);
       for (const name of SOUND_NAMES) {
         const data = renderSound(name, ctx.sampleRate);
@@ -63,12 +72,14 @@ export class Engine {
     if (this.#ctx.state !== 'running') await this.#ctx.resume();
   }
 
+  // toque: lo que suena al tocar la campana de la pantalla.
   setMix(mix) {
     this.mix = mix;
     if (!this.#ctx) return;
     for (const [name, node] of Object.entries(this.#channels)) {
       node.gain.setTargetAtTime(mix[name] ?? 1, this.#ctx.currentTime, 0.008);
     }
+    this.#hits.gain.setTargetAtTime(HITS * (mix.toque ?? 1), this.#ctx.currentTime, 0.008);
   }
 
   #play(sound, gain, time, target, note) {
