@@ -34,6 +34,11 @@ export const SONG_SECTIONS = [
   { name: 'Coro', cycles: 4, channels: CORO, piano: true, melody: 'coro', play: true },
 ];
 
+// Para practicar sin descanso: después de la introducción se toca todo.
+export const songSections = (parte) => (parte === 'coro'
+  ? SONG_SECTIONS
+  : SONG_SECTIONS.map((s, i) => (i ? { ...s, play: true } : s)));
+
 // Montuno de piano en 2-3: a tiempo en el lado de dos, sincopado en el de tres.
 // O = octava, A = acorde. Los pasos 7 y 15 adelantan el acorde que viene.
 const PIANO = 'O.AO.A.O.A.O.A.O';

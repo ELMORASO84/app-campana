@@ -78,7 +78,7 @@ export function perform({ engine, ui, piece, guide, finish }) {
           if (guide && marks[step]) ui.flash(marks[step] === 'B' ? 'boca' : 'cuerpo');
         } else if (last && next?.play) {
           ui.status(step >= 8 ? `Prepárate: ${beat}` : `${section.name}: ya viene tu entrada`, step >= 8);
-        } else ui.status(`${section.name}: solo escucha`);
+        } else ui.status(`${section.name}: todavía no toques`);
       },
     }),
   };
