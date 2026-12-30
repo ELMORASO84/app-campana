@@ -57,7 +57,7 @@ export function createVideo({ $, engine, prefs, toast }) {
     $('v-tools').hidden = marking || !ready;
     $('v-help').textContent = marking
       ? 'Dale ▶ al video. Cuando sientas el ritmo, toca este botón con cada paso del pie, sin parar.'
-      : 'Mira si el 1 cae donde vuelve a empezar la frase. Si no, corrígelo abajo.';
+      : 'Mira si el 1 cae donde vuelve a empezar la frase. Si no, corrígelo con estos botones.';
     $('v-count').textContent = `Faltan ${Math.max(0, MIN_TAPS + 4 - taps.length)} toques`;
     const bell = lane('campana', { nivel: prefs.nivel, clave: song.clave || '2-3' });
     const rows = [{ name: 'Campana', marks: bell }];

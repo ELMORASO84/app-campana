@@ -362,7 +362,7 @@ function prepareGame() {
   if (game.type === 'quiz') {
     status('Oye cada tarjeta las veces que quieras');
     createActivity(game.lesson, { engine, ui }).intro();
-  } else status(game.type === 'echo' ? 'Toca «Empezar» y escucha' : 'Toca ▶ abajo para empezar');
+  } else status(game.type === 'echo' ? 'Toca «Empezar» y escucha' : 'Toca ▶ para empezar');
 }
 
 function openGame(next) {
