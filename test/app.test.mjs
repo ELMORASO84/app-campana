@@ -151,3 +151,15 @@ test('el patrón sale de «boca, abajo, boca» y la vuelta, con su ritmo', async
   const expected = Array.from({ length: 48 }, (_, i) => [i, marks[i % 16]]).filter(([, m]) => m);
   assert.deepEqual(played, expected.slice(0, played.length));
 });
+
+test('el dibujo separa la entrada de la vuelta', async () => {
+  const { splitPattern } = await import('../js/phrase.js');
+  const show = (nivel, clave) => {
+    const { entry, loop } = splitPattern(lane('campana', { nivel, clave }));
+    const text = (g) => g.map((s) => s.mark).join('');
+    return [text(entry), ...loop.map(text)];
+  };
+  assert.deepEqual(show('completa', '2-3'), ['BcB', 'ccB', 'ccB', 'ccB', 'cB']);
+  assert.deepEqual(show('completa', '3-2'), ['BccBccBcB', 'ccB', 'ccB', 'ccB', 'cB']);
+  assert.deepEqual(show('antigua', '2-3'), ['B', 'ccB', 'ccB', 'ccB', 'ccB']);
+});

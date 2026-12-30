@@ -12,6 +12,7 @@ const FILES = [
   'js/lessons.js',
   'js/patterns.js',
   'js/perform.js',
+  'js/phrase.js',
   'js/songs.js',
   'js/synth.js',
   'js/timeline.js',

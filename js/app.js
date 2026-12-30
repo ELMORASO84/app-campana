@@ -4,6 +4,7 @@ import { LESSONS, MODULES, ORDER, PASS, createActivity, moduleGrade, pendingBefo
 import { SONGS, SONG_SECTIONS, songEvents } from './songs.js';
 import { median, nearest } from './judge.js';
 import { perform } from './perform.js';
+import { createPhrase } from './phrase.js';
 import { bellLabel, createTimeline } from './timeline.js';
 import { createVideo } from './video.js';
 import { initUpdates } from './updates.js';
@@ -90,16 +91,27 @@ $('band').onchange = (e) => {
 // ---- Compás y campana en pantalla ----
 const labLine = createTimeline($('timeline'));
 const gameLine = createTimeline($('g-timeline'));
+const labPhrase = createPhrase($('phrase'));
+const gamePhrase = createPhrase($('g-phrase'));
 function drawLab() {
   const rows = [{ name: 'Campana', marks: lane('campana', prefs), off: !audible('campana') }];
   for (const [id, name] of [['clave', 'Clave'], ['congas', 'Congas'], ['cascara', 'Cáscara'], ['bajo', 'Bajo']]) {
     if (audible(id)) rows.push({ name, marks: lane(id, prefs) });
   }
-  labLine.draw(rows, bellLabel(lane('campana', prefs)));
+  const bell = lane('campana', prefs);
+  labLine.draw(rows, bellLabel(bell));
+  labPhrase.draw(prefs.nivel === 'boca' ? null : bell);
+  // Con la campana sola basta el dibujo por partes; los 8 tiempos aparecen al sumar instrumentos.
+  $('timeline').hidden = prefs.nivel !== 'boca' && rows.length === 1;
 }
-function showStep(step) {
+// playing: false mientras la campana descansa (verso o conteo)
+function showStep(step, playing = true) {
   labLine.show(step);
   gameLine.show(step);
+  for (const phrase of [labPhrase, gamePhrase]) {
+    if (step < 0 || !playing) phrase.reset();
+    else phrase.show(step);
+  }
   $('count').textContent = Math.floor(Math.max(0, step) / 2) + 1;
   $('count').parentElement.classList.toggle('y', step % 2 === 1);
 }
@@ -138,6 +150,7 @@ function setRunning(on) {
   $('play').classList.toggle('playing', on);
   $('play').setAttribute('aria-label', on ? 'Parar' : 'Tocar');
   $('g-start').textContent = on ? 'Parar' : 'Empezar';
+  $('jugar').classList.toggle('sonando', on);
   document.querySelectorAll('[name=g-nivel], #g-guide').forEach((node) => { node.disabled = on; });
   const mine = ++session;
   wakeLock?.release().catch(() => {});
@@ -271,7 +284,8 @@ const status = (text, cue = false) => {
 };
 const hideCount = (hidden) => {
   $('stage').classList.toggle('sin-cuenta', hidden);
-  $('g-timeline').hidden = hidden || game?.timeline === false;
+  const parts = !!game && !!gameNivel() && gameNivel() !== 'boca';
+  $('g-timeline').hidden = hidden || parts || game?.timeline === false;
 };
 
 function choices(options, { onPick, onReplay, onNext, reveal } = {}) {
@@ -357,6 +371,7 @@ function prepareGame() {
   const everyBeat = Array.from({ length: 16 }, (_, i) => (i % 2 ? null : 'B'));
   const onlyOne = Array.from({ length: 16 }, (_, i) => (i ? null : 'B'));
   const marks = nivel ? lane('campana', { nivel }) : game.type === 'pulse' ? everyBeat : onlyOne;
+  gamePhrase.draw(nivel && nivel !== 'boca' ? marks : null);
   if (game.timeline) gameLine.draw([{ name: 'Campana', marks }], bellLabel(marks));
   hideCount(isEar() || (game.type === 'one' && !game.lesson.help));
   if (game.type === 'quiz') {
