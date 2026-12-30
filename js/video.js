@@ -2,6 +2,7 @@
 // Un archivo se analiza directo. El navegador no entrega el audio de un video de YouTube, así que
 // la app lo oye una vez por el micrófono y guarda el ritmo; marcar el paso a mano queda de respaldo.
 import { voiceAt } from './engine.js';
+import { createTabs } from './tabs.js';
 import { createAdorno } from './adorno.js';
 import { adornoAt, eventsAt, lane, nextAdorno } from './patterns.js';
 import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, extend, fitTaps, inChorus, lapAt, markOne, nextStep, shift, speedUp, thin, videoId } from './grid.js';
@@ -22,6 +23,7 @@ const filePlayer = (audio, url) => ({
   getPlaybackRate: () => audio.playbackRate,
   getCurrentTime: () => audio.currentTime,
   setPlaybackRate(rate) { audio.playbackRate = rate; },
+  setVolume(percent) { audio.volume = percent / 100; },
   playVideo: () => audio.play(),
   destroy() { audio.pause(); audio.removeAttribute('src'); URL.revokeObjectURL(url); },
 });
@@ -59,16 +61,24 @@ function createClock(player) {
   };
 }
 
-export function createVideo({ $, engine, prefs, toast, setNivel }) {
+export function createVideo({ $, applyVolumes, engine, prefs, toast, setNivel }) {
   const timeline = createTimeline($('v-timeline'));
   const phrase = createPhrase($('v-phrase'));
   const sign = createAdorno($('v-adorno'));
+  const tabs = createTabs($('v-tabs'));
   let songs = {};
   try {
     songs = JSON.parse(localStorage.getItem(STORE)) ?? {};
     cleanFiles(Object.keys(songs)).catch(() => {});
   } catch { /* sin canciones */ }
   let song = null, player = null, clock = null, timer, frame, taps = [], mode = 'listen', mic = null, hearing = null, cursor = 0, token = null;
+
+  // Mientras la app oye por el micrófono, el video suena completo para reconocerlo bien.
+  let volume = 1;
+  const setVolume = (value = volume) => {
+    volume = value;
+    player?.setVolume?.(Math.round(mic ? 100 : volume * 100));
+  };
 
   const store = () => {
     // Lo que ya tiene ritmo se guarda solo, para no perder lo escuchado.
@@ -101,6 +111,13 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     $('v-status').classList.toggle('cue', cue);
   };
 
+  const doubtful = () => {
+    const enough = GENRES[song.genre].sure;
+    return song.sure.uno < enough.uno || song.sure.lado < enough.lado;
+  };
+  // Si la app duda, deja a la vista cómo corregirla.
+  const firstTab = () => tabs.show(song.auto && doubtful() ? 'v-p-ritmo' : 'v-p-sonido');
+
   // mode: 'listen' (falta escucharla), 'hand' (marcar el paso) o 'ready'
   function render() {
     const file = isFileId(song.id);
@@ -111,7 +128,14 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     $('v-remove').hidden = !saved;
     $('v-listen').hidden = mode !== 'listen';
     $('v-hand').hidden = mode !== 'hand';
-    $('v-tools').hidden = marking;
+    $('v-tools').hidden = $('v-vol').hidden = $('v-more').hidden = marking;
+    tabs.show();
+    // Antes de tener el ritmo solo sirven la velocidad de la canción y lo de guardar o eliminar.
+    if (marking) {
+      $('v-p-campana').hidden = $('v-p-ritmo').hidden = true;
+      $('v-p-sonido').hidden = $('v-p-mas').hidden = false;
+    }
+    $('v-vol-note').hidden = !mic;
     $('v-listen-text').textContent = file
       ? 'La app va a escuchar el archivo para encontrar el ritmo y el 1.'
       : 'Solo esta vez, quita los audífonos, sube el volumen y deja sonar la canción completa. A los 25 segundos la app empieza a tocar, y sigue oyendo para corregirse. Después ya se acuerda.';
@@ -122,14 +146,13 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     $('v-auto').hidden = !song.auto;
     $('v-share').hidden = $('v-web').hidden = file;
     if (song.auto) {
-      const { sure: enough, half } = GENRES[song.genre];
-      const doubt = song.sure.uno < enough.uno || song.sure.lado < enough.lado;
-      $('v-sure').textContent = doubt
+      const { half } = GENRES[song.genre];
+      $('v-sure').textContent = doubtful()
         ? 'Encontré el ritmo, pero no estoy segura de dónde va el 1. Oye si la campana encaja; si se siente corrida, prueba otra.'
         : `Encontré el ritmo y el 1. Si aun así la campana se siente corrida, prueba otra.${half ? ' En este ritmo el 1 y el 5 suenan casi igual: si la voz los dice al revés, prueba otra una vez.' : ''}`;
       if (song.until && !mic) {
         const s = Math.round(song.until);
-        $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, ábrela en «Ajustar» y escúchala completa.`;
+        $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, toca «Más» y «Escuchar la canción otra vez», y déjala sonar completa.`;
       }
     }
     $('v-genero').hidden = !song.auto;
@@ -152,7 +175,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     $('v-coros').hidden = prefs.parte !== 'coro';
     $('v-voice').checked = !!prefs.voz;
     $('v-bell').checked = prefs.videoBell !== false;
-    if (!marking) $('v-bpm').textContent = $('v-speed').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
+    if (!marking) $('v-speed').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
     $('v-speed-back').hidden = !song.speed;
     const coros = song.marks.filter((m) => m.coro).length;
     $('v-marks').textContent = song.marks.length
@@ -213,6 +236,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
 
   function ready() {
     clock = createClock(player);
+    setVolume();
     timer = setInterval(schedule, 30);
     draw();
     render();
@@ -268,6 +292,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     song = { marks: [], anchors: [], clave: '', title: '', genre: 'salsa', ...next };
     mode = song.anchors.length ? 'ready' : 'listen';
     taps = [];
+    firstTab();
     const file = isFileId(song.id);
     $('v-frame').classList.toggle('audio', file);
     status(file ? 'Abriendo la canción…' : 'Cargando el video…');
@@ -333,6 +358,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     song.clave = '';
     remember(found, byMic);
     mode = 'ready';
+    firstTab();
     update({ anchors: song.auto.anchors });
   }
 
@@ -362,6 +388,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     clearInterval(hearing);
     mic?.stop();
     mic = null;
+    setVolume();
   }
 
   // Deja de oír y conserva lo aprendido.
@@ -388,7 +415,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     if (!clock) { toast('Espera a que cargue el video'); return; }
     await engine.unlock();
     engine.silence();
-    engine.setMix({});
+    applyVolumes();
     mode = 'listen';
     // samples: diferencia entre el reloj del video y el del audio. Si salta (anuncio, internet lento,
     // la persona movió el video) lo que sigue ya no pega con lo anterior.
@@ -433,6 +460,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
       return;
     }
     if (token !== mine) { stopMic(); return; }
+    setVolume();
     render();
     player.setPlaybackRate(1);
     document.querySelector('[name=v-rate][value="1"]').checked = true;
@@ -583,7 +611,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     if (!song.all) {
       // Se guardó con una versión anterior, que solo conocía la salsa.
       if (isFileId(song.id)) { song.genre = i.value; hearFile(); return; }
-      toast('Para cambiar el ritmo, toca «Escuchar la canción otra vez» en Ajustar');
+      toast('Para cambiar el ritmo, toca «Más» y «Escuchar la canción otra vez»');
       render();
       return;
     }
@@ -611,7 +639,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   $('v-clear').onclick = () => update({ marks: [] });
 
   return {
-    open, close, videoId, decodeSong,
+    open, close, setVolume, videoId, decodeSong,
     get songs() { return Object.values(songs).reverse(); },
     find: (id) => songs[id],
     // Devuelve cómo deshacerlo.

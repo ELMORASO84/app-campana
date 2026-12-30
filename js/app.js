@@ -5,6 +5,7 @@ import { SONGS, songEvents, songSections } from './songs.js';
 import { median, nearest } from './judge.js';
 import { perform } from './perform.js';
 import { createPhrase } from './phrase.js';
+import { createTabs } from './tabs.js';
 import { createAdorno } from './adorno.js';
 import { bellLabel, createTimeline } from './timeline.js';
 import { fileId, isFileId, putFile } from './files.js';
@@ -372,6 +373,7 @@ function showLap(turn) {
   if (fill) rows.push({ name: 'Adorno', marks: fill, off: turn === false });
   gameLine.draw(rows, `${bellLabel(at(0))}${fill ? `. Adorno: ${bellLabel(fill)}` : ''}`);
 }
+createTabs($('g-tabs'));
 const gameAdorno = createAdorno($('g-adorno'));
 // El dibujo de la vuelta normal se apaga mientras suena un adorno.
 function adorno(next, step) {
@@ -419,11 +421,10 @@ function openGame(next) {
   $('g-text').textContent = kind === 'song' ? songText() : game.lesson.text;
   $('back').textContent = kind === 'song' ? 'Canciones' : `Módulo ${moduleOf(game.id) + 1}`;
   $('back').href = kind === 'song' ? '#canciones' : `#aprender/modulo-${moduleOf(game.id) + 1}`;
-  $('g-nivel').hidden = $('g-parte').hidden = kind !== 'song';
+  $('g-options').hidden = kind !== 'song';
   document.querySelectorAll('[name=g-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
   $('g-guide-row').hidden = game.type !== 'perform';
   $('g-guide').checked = kind === 'song';
-  $('g-voice-row').hidden = $('g-adornos-row').hidden = kind !== 'song';
   $('g-adornos').checked = !!prefs.adornos;
   $('g-voice').checked = !!prefs.voz;
   document.querySelectorAll('[name=g-nivel]').forEach((i) => { i.checked = i.value === prefs.nivel; });
@@ -434,7 +435,7 @@ function openGame(next) {
 function startGame() {
   return run(() => {
     prepareGame();
-    engine.setMix({});
+    applyVolumes();
     if (game.type === 'perform') {
       const piece = game.kind === 'song'
         ? { nivel: prefs.nivel, sections: songSections(prefs.parte), source: (c, s, section) => songEvents(game.song, c, s, section, {}), voice: () => prefs.voz, adornos: !!prefs.adornos }
@@ -489,7 +490,30 @@ $('calibrate').onclick = () => run(() => {
 });
 
 // ---- Canciones ----
-const tools = { $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast, setNivel: (v) => setNivel(v) };
+// ---- Volumen de la canción (0 a 100 %) y de la campana (hasta el doble) ----
+const volume = (name) => (prefs[`vol_${name}`] ?? 100) / 100;
+function applyVolumes() {
+  const bell = { campana: volume('campana'), toque: volume('campana') };
+  if (view === 'practicar') engine.setMix(labMix());
+  else if (view === 'video' || view === 'vivo') engine.setMix(bell);
+  else if (view === 'jugar' && game?.kind === 'song') {
+    const band = Object.fromEntries(['clave', 'congas', 'cascara', 'bongo', 'bajo', 'piano', 'melodia'].map((id) => [id, volume('cancion')]));
+    engine.setMix({ ...band, ...bell });
+  } else engine.setMix({});
+  video.setVolume(volume('cancion'));
+}
+function drawVolumes() {
+  document.querySelectorAll('[data-vol]').forEach((i) => {
+    i.value = volume(i.dataset.vol) * 100;
+    i.parentElement.querySelector('output').textContent = `${i.value} %`;
+  });
+}
+document.querySelectorAll('[data-vol]').forEach((i) => {
+  i.oninput = () => { prefs[`vol_${i.dataset.vol}`] = +i.value; save(); drawVolumes(); applyVolumes(); };
+});
+drawVolumes();
+
+const tools = { applyVolumes, $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast, setNivel: (v) => setNivel(v) };
 const video = createVideo(tools);
 const live = createLive(tools);
 
@@ -631,7 +655,7 @@ function route() {
       const id = shared?.id ?? (/^[\w-]{11}$/.test(extra) || isFileId(extra) ? extra : null);
       if (id) {
         view = 'video';
-        engine.setMix({});
+        applyVolumes();
         // Un enlace compartido no pisa las marcas propias.
         renderOthers(id);
         video.open(video.find(id) ?? shared ?? { id });
