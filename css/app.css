@@ -302,7 +302,7 @@ nav a { font-size: .9rem; }
 #v-save:disabled { opacity: 1; border-color: transparent; color: var(--suave); min-height: 36px; }
 #toast-undo { margin-left: 14px; padding: 6px 4px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
 #v-web a { margin-right: 14px; }
-.live-door { display: block; text-align: center; text-decoration: none; margin: 4px 0 24px; padding: 14px 18px; }
+.live-door { display: block; text-align: center; text-decoration: none; margin: 12px 0 24px; padding: 14px 18px; }
 .live-door small { display: block; margin-top: 4px; font-size: .92rem; font-weight: 500; line-height: 1.35; }
 .live-count { margin: 12px 0; text-align: center; font: 400 7rem/1 var(--titulo); color: var(--papel); }
 .live-count.strong { color: var(--boca); }
