@@ -191,3 +191,18 @@ test('la velocidad de la campana cambia sin saltar en el momento del toque', () 
   const back = grid.speedUp(faster, 12.3, -1);
   back.forEach((a, i) => assert.ok(Math.abs(a.t - anchors[i].t) < 1e-6));
 });
+
+test('los adornos parten de la vuelta normal y caen de nuevo en el 1 con boca', async () => {
+  const { ADORNOS, PATTERNS: P } = await import('../js/patterns.js');
+  const base = P.campana.completa['2-3'];
+  for (const [name, marks] of Object.entries(ADORNOS)) {
+    assert.equal(marks.length, 16);
+    assert.equal(marks[0], 'B');
+    if (name !== 'mezcla') assert.deepEqual(marks.slice(0, 8), base.slice(0, 8), name);
+    assert.notDeepEqual(marks, base);
+    const { lap } = LESSONS[name].piece;
+    assert.deepEqual([0, 1, 2, 3, 4].map((i) => lap(i) === marks), [false, false, false, true, false]);
+  }
+  const clave = P.clave['2-3'];
+  for (let s = 8; s < 16; s++) assert.equal(ADORNOS.conclave[s] === 'B', clave[s] === 'x');
+});

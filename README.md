@@ -1,6 +1,6 @@
 # Campana
 
-App para aprender a tocar campana de salsa desde cero: cinco módulos con nota (oído, mano, el 1, el coro y velocidad de baile), canciones originales para tocar encima y campana sobre canciones del celular o de YouTube, que la app escucha para encontrar el ritmo y el 1. Se instala desde el navegador y funciona sin internet.
+App para aprender a tocar campana de salsa desde cero: seis módulos con nota (oído, mano, el 1, el coro, velocidad de baile y adornos), canciones originales para tocar encima y campana sobre canciones del celular o de YouTube, que la app escucha para encontrar el ritmo y el 1. Se instala desde el navegador y funciona sin internet.
 
 **Abrir la app:** https://elmoraso84.github.io/app-campana/
 

@@ -236,7 +236,7 @@ function renderPath() {
     );
   } else {
     hero.replaceChildren(
-      make('h2', { textContent: '¡Aprobaste los 5 módulos!' }),
+      make('h2', { textContent: `¡Aprobaste los ${MODULES.length} módulos!` }),
       make('p', { textContent: 'Ahora toca encima de canciones de verdad.' }),
       make('a', { href: '#canciones', textContent: 'Ir a Canciones' }),
     );
@@ -273,6 +273,7 @@ function renderModule(index) {
     make('a', { className: 'back', href: '#aprender', textContent: 'Módulos' }),
     make('h2', { textContent: `${index + 1}. ${module.name}` }),
     make('p', { textContent: g.passed ? `Aprobado con ${g.grade} de 100.` : `Para aprobar necesitas ${PASS} de 100 en promedio.${g.done ? ` Vas en ${g.grade}.` : ''}` }),
+    ...(module.about ? [make('div', { className: 'about', innerHTML: $(module.about).innerHTML })] : []),
     ...(warn ? [warn, make('p', { className: 'fine', textContent: 'Puedes mirar y probar las lecciones, pero te van a costar más.' })] : []),
     make('div', { className: 'list' }, ...module.ids.map((id) => make('a', { href: `#aprender/${id}` },
       make('span', { textContent: LESSONS[id].title }, make('small', { textContent: scores[id] === undefined ? 'Sin hacer' : 'Tu mejor nota' })),
@@ -289,7 +290,7 @@ const status = (text, cue = false) => {
 };
 const hideCount = (hidden) => {
   $('stage').classList.toggle('sin-cuenta', hidden);
-  const parts = !!game && !!gameNivel() && gameNivel() !== 'boca';
+  const parts = !!game && !game.lesson?.piece?.lap && !!gameNivel() && gameNivel() !== 'boca';
   $('g-timeline').hidden = hidden || parts || game?.timeline === false;
 };
 
@@ -360,7 +361,17 @@ function finish({ title, lines, taps, score = null, delayHint }) {
   box.scrollIntoView({ block: 'center' });
 }
 
-const ui = { status, showStep, flash, hideCount, choices, finish };
+// Lecciones de adornos: la vuelta normal y la adornada, una debajo de la otra.
+let lap = null;
+function showLap(turn) {
+  if (turn === lap) return;
+  lap = turn;
+  const { lap: at, fill } = game.lesson.piece;
+  const rows = [{ name: 'Vuelta', marks: at(0), off: turn === true }];
+  if (fill) rows.push({ name: 'Adorno', marks: fill, off: turn === false });
+  gameLine.draw(rows, `${bellLabel(at(0))}${fill ? `. Adorno: ${bellLabel(fill)}` : ''}`);
+}
+const ui = { status, showStep, showLap, flash, hideCount, choices, finish };
 const isEar = () => game.type === 'quiz' || game.type === 'echo';
 const gameNivel = () => (game.kind === 'song' ? prefs.nivel : game.lesson.piece?.nivel);
 
@@ -376,8 +387,11 @@ function prepareGame() {
   const everyBeat = Array.from({ length: 16 }, (_, i) => (i % 2 ? null : 'B'));
   const onlyOne = Array.from({ length: 16 }, (_, i) => (i ? null : 'B'));
   const marks = nivel ? lane('campana', { nivel }) : game.type === 'pulse' ? everyBeat : onlyOne;
-  gamePhrase.draw(nivel && nivel !== 'boca' ? marks : null);
-  if (game.timeline) gameLine.draw([{ name: 'Campana', marks }], bellLabel(marks));
+  const laps = !!game.lesson?.piece?.lap;
+  gamePhrase.draw(nivel && nivel !== 'boca' && !laps ? marks : null);
+  lap = undefined;
+  if (laps) showLap(null);
+  else if (game.timeline) gameLine.draw([{ name: 'Campana', marks }], bellLabel(marks));
   hideCount(isEar() || (game.type === 'one' && !game.lesson.help));
   if (game.type === 'quiz') {
     status('Oye cada tarjeta las veces que quieras');
@@ -585,7 +599,7 @@ function route() {
   $('toast').hidden = true;
   view = section;
   if (section === 'aprender') {
-    const module = /^modulo-([1-5])$/.exec(sub ?? '');
+    const module = /^modulo-([1-6])$/.exec(sub ?? '');
     if (module) { view = 'modulo'; renderModule(module[1] - 1); }
     else if (Object.hasOwn(LESSONS, sub ?? '')) {
       view = 'jugar';
