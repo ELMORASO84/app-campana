@@ -1,0 +1,298 @@
+// Escucha una canción y encuentra velocidad, tiempos y dónde va la campana. Funciones puras.
+//
+// 1. Ataques: cuánta energía nueva aparece en cada instante, en graves, medios y agudos.
+// 2. Velocidad: la separación que más se repite entre ataques.
+// 3. Tiempos: el camino de tiempos parejos que mejor cae sobre los ataques.
+// 4. El 1: se prueban los 16 puntos posibles de la vuelta contra lo que suelen tocar
+//    bajo, congas, piano, clave, cáscara y campana en salsa, y gana el que más se parece.
+
+export const RATE = 11025;
+const WIN = 512, HOP = 128;
+export const FRAME = HOP / RATE;
+// El ataque se nota cuando apenas entra en la ventana de análisis; medido con canciones de ritmo conocido.
+const LEAD = 0.03;
+// Por debajo de esto el resultado es dudoso (también medido).
+export const SURE = { uno: 0.9, lado: 0.5 };
+
+function fftMagnitudes(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (-2 * Math.PI) / len, half = len >> 1;
+    for (let k = 0; k < half; k++) {
+      const wr = Math.cos(ang * k), wi = Math.sin(ang * k);
+      for (let i = k; i < n; i += len) {
+        const j = i + half;
+        const xr = re[j] * wr - im[j] * wi, xi = re[j] * wi + im[j] * wr;
+        re[j] = re[i] - xr; im[j] = im[i] - xi;
+        re[i] += xr; im[i] += xi;
+      }
+    }
+  }
+}
+
+// Graves (bajo), medios bajos (congas), medios (piano, voces) y agudos (clave, cáscara, campana)
+const GROUPS = [[40, 180], [180, 420], [420, 1500], [1500, 5200]];
+export const BANDS = GROUPS.length;
+
+export function onsets(signal) {
+  const frames = Math.max(0, Math.floor((signal.length - WIN) / HOP) + 1);
+  const window = Float32Array.from({ length: WIN }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / WIN));
+  const edges = [];
+  GROUPS.forEach(([lo, hi], g) => {
+    const parts = [2, 3, 6, 8][g];
+    for (let p = 0; p < parts; p++) {
+      const a = Math.round((lo * (hi / lo) ** (p / parts) * WIN) / RATE);
+      const b = Math.max(a + 1, Math.round((lo * (hi / lo) ** ((p + 1) / parts) * WIN) / RATE));
+      edges.push([a, b, g]);
+    }
+  });
+  let peak = 1e-6;
+  for (let i = 0; i < signal.length; i += 7) peak = Math.max(peak, Math.abs(signal[i]));
+  const out = GROUPS.map(() => new Float32Array(frames));
+  const re = new Float32Array(WIN), im = new Float32Array(WIN);
+  let before = new Float32Array(edges.length), now = new Float32Array(edges.length);
+  for (let f = 0; f < frames; f++) {
+    for (let i = 0; i < WIN; i++) { re[i] = (signal[f * HOP + i] / peak) * window[i]; im[i] = 0; }
+    fftMagnitudes(re, im);
+    edges.forEach(([a, b, g], e) => {
+      let sum = 0;
+      for (let k = a; k < b; k++) sum += Math.hypot(re[k], im[k]);
+      now[e] = Math.log1p((20 * sum) / Math.sqrt(b - a));
+      if (f) out[g][f] += Math.max(0, now[e] - before[e]);
+    });
+    [before, now] = [now, before];
+  }
+  return out.map(sharpen);
+}
+
+// Quita el nivel de fondo y empareja la escala.
+function sharpen(x) {
+  const r = Math.round(0.4 / FRAME), n = x.length;
+  const y = new Float32Array(n);
+  let sum = 0, count = 0;
+  for (let i = 0; i < Math.min(r, n); i++) { sum += x[i]; count++; }
+  let sq = 0;
+  for (let i = 0; i < n; i++) {
+    if (i + r < n) { sum += x[i + r]; count++; }
+    if (i - r > 0) { sum -= x[i - r - 1]; count--; }
+    y[i] = Math.max(0, x[i] - sum / count);
+    sq += y[i] ** 2;
+  }
+  const s = Math.sqrt(sq / n) || 1;
+  for (let i = 0; i < n; i++) y[i] /= s;
+  return y;
+}
+
+const mix = (bands, weights) => bands[0].map((_, i) => bands.reduce((a, b, g) => a + b[i] * weights[g], 0));
+const at = (x, t) => {
+  const p = t / FRAME, i = Math.floor(p);
+  return i < 0 || i + 1 >= x.length ? 0 : x[i] + (x[i + 1] - x[i]) * (p - i);
+};
+
+// Velocidades posibles, de más a menos probable. La salsa va entre 125 y 250.
+function tempos(nov) {
+  const n = nov.length, max = Math.min(n - 1, Math.ceil((8 * 60) / 125 / FRAME) + 2);
+  const ac = new Float32Array(max + 1);
+  for (let lag = 1; lag <= max; lag++) {
+    let s = 0;
+    for (let i = lag; i < n; i++) s += nov[i] * nov[i - lag];
+    ac[lag] = s / (n - lag);
+  }
+  const score = (T) => [[0.5, 0.6], [1, 1], [2, 1], [4, 1], [8, 1]]
+    .reduce((sum, [k, w]) => sum + w * at(ac, k * T), 0) * Math.exp(-0.5 * (Math.log2(60 / T / 185) / 0.45) ** 2);
+  const all = [];
+  for (let bpm = 125; bpm < 250; bpm += 0.25) all.push({ T: 60 / bpm, s: score(60 / bpm) });
+  const peaks = all.filter((c, i) => c.s >= (all[i - 1]?.s ?? 0) && c.s >= (all[i + 1]?.s ?? 0)).sort((a, b) => b.s - a.s);
+  const chosen = [];
+  for (const c of peaks) if (chosen.every((x) => Math.abs(Math.log2(x.T / c.T)) > 0.04)) chosen.push(c);
+  return chosen.slice(0, 3).map((c) => c.T);
+}
+
+// Tiempos parejos que siguen a la banda aunque acelere un poco.
+function trackBeats(nov, T) {
+  const P = T / FRAME, n = nov.length;
+  // Un tiempo se apoya también en su mitad, que en salsa casi siempre suena.
+  const near = (i) => Math.max(nov[i] ?? 0, 0.8 * (nov[i - 1] ?? 0), 0.8 * (nov[i + 1] ?? 0));
+  const local = Float32Array.from({ length: n }, (_, i) => near(i) + 0.5 * near(Math.round(i + P / 2)));
+  const total = new Float32Array(n), from = new Int32Array(n).fill(-1);
+  const lo = Math.round(P * 0.85), hi = Math.round(P * 1.15);
+  for (let i = 0; i < n; i++) {
+    let best = -Infinity, arg = -1;
+    for (let d = lo; d <= hi && i - d >= 0; d++) {
+      const s = total[i - d] - 900 * Math.log(d / P) ** 2;
+      if (s > best) { best = s; arg = i - d; }
+    }
+    total[i] = local[i] + (arg >= 0 ? best : 0);
+    from[i] = arg;
+  }
+  let end = n - 1;
+  for (let i = Math.max(0, n - Math.ceil(P)); i < n; i++) if (total[i] > total[end]) end = i;
+  const beats = [];
+  for (let i = end; i >= 0; i = from[i]) beats.unshift(i * FRAME);
+  return smooth(beats);
+}
+
+// Cada tiempo se reemplaza por la recta que pasa por sus vecinos.
+function smooth(beats, r = 10) {
+  return beats.map((_, i) => {
+    const a = Math.max(0, Math.min(i - r, beats.length - 1 - 2 * r)), b = Math.min(beats.length - 1, Math.max(i + r, 2 * r));
+    let n = 0, sx = 0, sy = 0, sxy = 0, sxx = 0;
+    for (let k = a; k <= b; k++) { n++; sx += k; sy += beats[k]; sxy += k * beats[k]; sxx += k * k; }
+    const m = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1);
+    return (sy - m * sx) / n + m * i;
+  });
+}
+
+// Qué suele sonar en cada corchea, con el 1 en el lado de dos de la clave.
+const slots = (text) => [...text.replace(/[ |]/g, '')].map((c) => (c === '.' ? 0 : +c / 9));
+const center = (v) => {
+  const m = v.reduce((a, b) => a + b, 0) / v.length;
+  const s = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0)) || 1;
+  return v.map((x) => (x - m) / s);
+};
+const TEMPLATES = [
+  [{ w: 1.3, v: slots('...7..9. | ...7..9.') }], // bajo anticipado
+  [{ w: 1.2, v: slots('..4...99 | ..4...99') }], // tonos abiertos de la conga
+  [{ w: 0.7, v: slots('9.9..9.9 | .9.9.9.9') }], // piano: a tiempo en el lado de dos, a contratiempo en el de tres
+  [
+    { w: 1, v: slots('..9.9... | 9..9..9.') }, // clave
+    { w: 0.8, v: slots('9.9.99.9 | 9.99.9.9') }, // cáscara
+    { w: 1, v: slots('9.5.9.55 | 9.559.55') }, // campana
+  ],
+].map((list) => list.map(({ w, v }) => ({ w, v: center(v) })));
+
+// Parecido de una vuelta promedio (BANDS × 16) con la salsa si el 1 estuviera en r.
+function rotationScores(fold) {
+  const bands = fold.map((f) => center([...f]));
+  return Array.from({ length: 16 }, (_, r) => {
+    let s = 0;
+    TEMPLATES.forEach((list, b) => {
+      for (const { w, v } of list) for (let i = 0; i < 16; i++) s += w * v[i] * bands[b][(i + r) % 16];
+    });
+    return s;
+  });
+}
+
+const SECTION = 16; // tiempos por tramo
+
+function sections(bands, beats) {
+  const out = [];
+  for (let start = 0; start + 16 <= beats.length - 1; start += SECTION) {
+    const fold = bands.map(() => new Float32Array(16));
+    const end = Math.min(beats.length - 1, start + SECTION);
+    for (let i = start; i < end; i++) for (let h = 0; h < 2; h++) {
+      const t = beats[i] + ((beats[i + 1] - beats[i]) * h) / 2;
+      bands.forEach((x, b) => {
+        let m = 0;
+        for (let d = -3; d <= 3; d++) m = Math.max(m, at(x, t + d * FRAME));
+        fold[b][(2 * i + h) % 16] += m;
+      });
+    }
+    out.push(rotationScores(fold));
+  }
+  return out;
+}
+
+// La canción casi nunca cambia de lugar el 1, pero un corte puede correrlo: cambiar cuesta.
+function bestPath(scores) {
+  const COST = 4;
+  let total = scores[0].slice();
+  const back = [];
+  for (const row of scores.slice(1)) {
+    const top = total.indexOf(Math.max(...total));
+    const from = total.map((s, r) => (s >= total[top] - COST ? r : top));
+    total = row.map((s, r) => s + Math.max(total[r], total[top] - COST));
+    back.unshift(from);
+  }
+  let r = total.indexOf(Math.max(...total));
+  const path = [r];
+  for (const from of back) { r = from[r]; path.unshift(r); }
+  return path;
+}
+
+// Resultado: { bpm, anchors, options, sure: { uno, lado } } o null si no hay un ritmo claro.
+// options: corrimientos en corcheas para probar, el mejor primero.
+export function analyze(signal) {
+  if (signal.length < RATE * 10) return null;
+  const bands = onsets(signal);
+  const nov = mix(bands, [1, 1, 0.8, 1]);
+  let best = null;
+  for (const T of tempos(nov)) {
+    const beats = trackBeats(nov, T);
+    if (beats.length < 24) continue;
+    const scores = sections(bands, beats);
+    const path = bestPath(scores);
+    const mean = path.reduce((s, r, i) => s + scores[i][r], 0) / path.length;
+    // Qué tanto sobresalen los ataques justo en los tiempos.
+    const fit = beats.reduce((s, t) => s + Math.max(at(nov, t - FRAME), at(nov, t), at(nov, t + FRAME)), 0) / beats.length;
+    if (!best || mean * Math.sqrt(fit) > best.value) best = { value: mean * Math.sqrt(fit), beats, scores, path, mean, fit };
+  }
+  if (!best || best.fit < 0.9) return null; // no hay pulso
+  const { beats, scores, path } = best;
+  // Puntaje promedio de correr todo k corcheas respecto a lo elegido.
+  const avg = Array.from({ length: 16 }, (_, k) => path.reduce((s, r, i) => s + scores[i][(r + k) % 16], 0) / path.length);
+  const options = avg.map((s, k) => ({ k, s })).sort((a, b) => b.s - a.s).map((o) => o.k);
+  options.splice(options.indexOf(0), 1);
+  options.unshift(0);
+  const elsewhere = Math.max(...avg.filter((_, k) => k % 8 !== 0));
+  if (avg[0] - elsewhere < 0.4) return null; // hay pulso, pero nada que se parezca a salsa
+  const anchors = [];
+  for (let i = 0; i + 1 < beats.length; i += 8) {
+    const r = path[Math.min(path.length - 1, Math.floor(i / SECTION))];
+    anchors.push({ t: beats[i] + LEAD, T: (beats[Math.min(i + 8, beats.length - 1)] - beats[i]) / (Math.min(i + 8, beats.length - 1) - i), beat: (((2 * i - r) % 16) + 16) % 16 / 2 });
+  }
+  return {
+    bpm: (60 * (beats.length - 1)) / (beats.at(-1) - beats[0]),
+    anchors, options,
+    sure: { uno: avg[0] - elsewhere, lado: avg[0] - avg[8] },
+  };
+}
+
+// Corre todas las anclas k corcheas: el 1 pasa a estar k corcheas después.
+export const rotate = (anchors, k) => anchors.map((a) => ({ ...a, beat: (((a.beat - k / 2) % 8) + 8) % 8 }));
+
+// Silbido corto que se reconoce encima de la música: mide cuánto tarda el celular entre sonar y oírse.
+export const CHIRP = 0.06;
+export function chirp(rate) {
+  const n = Math.round(CHIRP * rate);
+  return Float32Array.from({ length: n }, (_, i) => {
+    const t = i / rate;
+    return Math.sin(2 * Math.PI * (2500 * t + (2500 / (2 * CHIRP)) * t * t)) * Math.sin((Math.PI * i) / n);
+  });
+}
+
+// raw empieza en el segundo `start`; times son los momentos en que se programó cada silbido.
+export function findDelay(raw, rate, start, times) {
+  const wave = chirp(rate);
+  const max = Math.round(0.6 * rate), score = new Float32Array(max);
+  for (const t of times) {
+    const p = Math.round((t - start) * rate);
+    if (p < 0 || p + max + wave.length > raw.length) return null;
+    for (let d = 0; d < max; d++) {
+      let s = 0;
+      for (let i = 0; i < wave.length; i += 1) s += raw[p + d + i] * wave[i];
+      score[d] += s;
+    }
+  }
+  let best = 0, energy = 0;
+  score.forEach((s, d) => { energy += s * s; if (Math.abs(s) > Math.abs(score[best])) best = d; });
+  return Math.abs(score[best]) > 6 * Math.sqrt(energy / max) ? best / rate : null;
+}
+
+// Baja la frecuencia de muestreo por pedazos, promediando.
+export function createReducer(rate) {
+  const ratio = rate / RATE;
+  let n = 0, next = ratio, sum = 0, count = 0;
+  return (chunk, out) => {
+    for (const x of chunk) {
+      sum += x; count++; n++;
+      if (n >= next) { out.push(sum / count); sum = count = 0; next += ratio; }
+    }
+  };
+}

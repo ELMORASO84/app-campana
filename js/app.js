@@ -6,6 +6,7 @@ import { median, nearest } from './judge.js';
 import { perform } from './perform.js';
 import { createPhrase } from './phrase.js';
 import { bellLabel, createTimeline } from './timeline.js';
+import { fileId, isFileId, putFile } from './files.js';
 import { createVideo } from './video.js';
 import { initUpdates } from './updates.js';
 
@@ -458,14 +459,14 @@ $('calibrate').onclick = () => run(() => {
 });
 
 // ---- Canciones ----
-const video = createVideo({ $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast });
+const video = createVideo({ $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast, setNivel: (v) => setNivel(v) });
 
 function renderSongs() {
   $('song-list').replaceChildren(...SONGS.map((song) => make('a', { href: `#canciones/${song.id}` },
     make('span', { textContent: song.name }, make('small', { textContent: `${song.speed}, ${song.bpm} BPM` })))));
   $('my-songs').replaceChildren(...video.songs.map((song) => make('a', { href: `#canciones/video/${song.id}` },
-    make('span', { textContent: song.title || 'Canción de YouTube' },
-      make('small', { textContent: song.clave ? `Clave ${song.clave}` : 'Clave sin elegir' })))));
+    make('span', { textContent: song.title || 'Canción sin nombre' },
+      make('small', { textContent: isFileId(song.id) ? 'En el celular' : 'YouTube' })))));
 }
 $('ideas').append(...IDEAS.map((name) => make('a', {
   textContent: name, target: '_blank', rel: 'noopener',
@@ -477,6 +478,18 @@ $('v-form').onsubmit = (e) => {
   if (!id) { toast('Ese no parece un enlace de YouTube'); return; }
   $('v-url').value = '';
   location.hash = `#canciones/video/${id}`;
+};
+$('f-pick').onchange = async (e) => {
+  const [file] = e.target.files;
+  e.target.value = '';
+  if (!file) return;
+  const id = fileId(file);
+  try {
+    await putFile(id, file);
+    location.hash = `#canciones/video/${id}`;
+  } catch {
+    toast('No hay espacio en el celular para guardar esta canción');
+  }
 };
 $('v-remove').onclick = () => {
   video.remove(location.hash.split('/')[2]);
@@ -540,8 +553,8 @@ function route() {
       $('stage-jugar').append($('stage'));
       openGame({ kind: 'song', id: song.id, song, type: 'perform' });
     } else if (sub === 'video' && extra) {
-      const shared = extra.length > 11 ? video.decodeSong(extra) : null;
-      const id = shared?.id ?? (/^[\w-]{11}$/.test(extra) ? extra : null);
+      const shared = extra.length > 11 && !isFileId(extra) ? video.decodeSong(extra) : null;
+      const id = shared?.id ?? (/^[\w-]{11}$/.test(extra) || isFileId(extra) ? extra : null);
       if (id) {
         view = 'video';
         engine.setMix({});

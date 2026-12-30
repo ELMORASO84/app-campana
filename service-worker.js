@@ -1,18 +1,23 @@
 // La versión la cambia tools/version.mjs: al cambiar este archivo, el navegador instala la nueva.
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const CACHE = `campana-${VERSION}`;
 const FILES = [
   './',
   'manifest.json',
   'css/app.css',
   'js/app.js',
+  'js/ear.js',
   'js/engine.js',
+  'js/files.js',
   'js/grid.js',
   'js/judge.js',
   'js/lessons.js',
+  'js/listen.js',
+  'js/listen-worker.js',
   'js/patterns.js',
   'js/perform.js',
   'js/phrase.js',
+  'js/recorder.js',
   'js/songs.js',
   'js/synth.js',
   'js/timeline.js',
