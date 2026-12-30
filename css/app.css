@@ -266,3 +266,11 @@ nav a { font-size: .9rem; }
 #v-listen { margin-top: 4px; }
 .frame.audio { aspect-ratio: auto; border-radius: 28px; }
 .frame audio { width: 100%; display: block; }
+.list > div > a { flex: 1; min-width: 0; padding: 6px 0; display: flex; color: var(--papel); text-decoration: none; }
+.list > div > a > span { overflow-wrap: anywhere; }
+.trash { flex: none; width: 48px; height: 48px; padding: 12px; border: 0; background: none; color: var(--suave); }
+.trash svg { width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#v-save { margin: 0 0 16px; }
+#v-save:disabled { opacity: 1; border-color: transparent; color: var(--suave); min-height: 36px; }
+#toast-undo { margin-left: 14px; padding: 6px 4px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
+#v-web a { margin-right: 14px; }
