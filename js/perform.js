@@ -18,7 +18,7 @@ export function perform({ engine, ui, piece, guide, finish }) {
     const entryTime = steps.find((s) => s.cycle === entryCycle && s.step === 0).time;
     const targets = steps
       .filter((s) => plan[s.cycle]?.section.play && marks[s.step])
-      .map((s) => ({ ...s, zone: nivel === 'completa' ? (marks[s.step] === 'B' ? 'boca' : 'cuerpo') : null }));
+      .map((s) => ({ ...s, zone: nivel !== 'boca' ? (marks[s.step] === 'B' ? 'boca' : 'cuerpo') : null }));
     if (!hits.length) {
       return finish(guide
         ? { title: 'Así suena', lines: ['Ahora quita la ayuda y toca tú la campana de la pantalla.'], score: null }

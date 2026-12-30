@@ -10,6 +10,8 @@ const grid = (text) => {
 const flip = (cells) => [...cells.slice(8), ...cells.slice(0, 8)];
 
 const clave32 = grid('x..x..x. | ..x.x...');
+// Patrón actual: un grupo corto (tan-ti) que abre el lado de dos y tres largos (tan-ti-qui).
+const campana23 = grid('B.c.B.cc | B.ccB.cc');
 const cascara23 = grid('x.x.xx.x | x.xx.x.x');
 
 export const PATTERNS = {
@@ -17,7 +19,8 @@ export const PATTERNS = {
   // B = boca (abierto), c = cuerpo (seco)
   campana: {
     boca: grid('B...B... | B...B...'),
-    completa: grid('B.ccB.cc | B.ccB.cc'),
+    completa: { '2-3': campana23, '3-2': flip(campana23) },
+    antigua: grid('B.ccB.cc | B.ccB.cc'), // igual en los dos compases
   },
   // s = quemado (slap), o = tono abierto, h = palma y dedos
   congas: grid('hhshhhoo | hhshhhoo'),
@@ -43,7 +46,7 @@ export function bassNote(cycle, step, roots = ROOTS) {
 
 export function lane(channel, { clave = '2-3', nivel = 'completa' } = {}) {
   if (channel === 'clave' || channel === 'cascara') return PATTERNS[channel][clave];
-  if (channel === 'campana') return PATTERNS.campana[nivel];
+  if (channel === 'campana') return nivel === 'completa' ? PATTERNS.campana.completa[clave] : PATTERNS.campana[nivel];
   return PATTERNS[channel];
 }
 

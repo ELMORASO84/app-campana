@@ -14,9 +14,9 @@ test('la clave cae en sus cinco golpes', () => {
   assert.deepEqual(hits(PATTERNS.clave['2-3']), [2, 4, 8, 11, 14]);
 });
 
-test('la boca cae en 1, 3, 5 y 7 en ambos niveles', () => {
-  for (const nivel of ['boca', 'completa']) {
-    assert.deepEqual(lane('campana', { nivel }).flatMap((c, i) => (c === 'B' ? [i] : [])), [0, 4, 8, 12]);
+test('la boca cae en 1, 3, 5 y 7 en todas las formas', () => {
+  for (const nivel of ['boca', 'completa', 'antigua']) for (const clave of ['2-3', '3-2']) {
+    assert.deepEqual(lane('campana', { nivel, clave }).flatMap((c, i) => (c === 'B' ? [i] : [])), [0, 4, 8, 12]);
   }
 });
 
@@ -135,4 +135,16 @@ test('las marcas de coro', () => {
   let m = grid.addMark([], 30, true);
   m = grid.addMark(m, 60, false);
   assert.deepEqual([10, 40, 70].map((t) => grid.inChorus(m, t)), [false, true, false]);
+});
+
+test('el patrón actual tiene un grupo corto que abre el lado de dos', () => {
+  const text = (clave) => lane('campana', { nivel: 'completa', clave }).map((c) => c ?? '.').join('');
+  assert.equal(text('2-3'), 'B.c.B.ccB.ccB.cc');
+  assert.equal(text('3-2'), 'B.ccB.ccB.c.B.cc');
+});
+
+test('las frases largas llevan el ritmo del patrón', async () => {
+  const { phraseTimes } = await import('../js/lessons.js');
+  const steps = lane('campana', { nivel: 'completa', clave: '2-3' }).flatMap((c, i) => (c ? [i] : []));
+  assert.deepEqual(phraseTimes('BcBccBccBcc').map((t) => Math.round(t / 0.3)), steps);
 });

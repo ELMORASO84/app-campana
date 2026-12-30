@@ -59,9 +59,10 @@ export function createVideo({ $, engine, prefs, toast }) {
       ? 'Dale ▶ al video. Cuando sientas el ritmo, toca este botón con cada paso del pie, sin parar.'
       : 'Mira si el 1 cae donde vuelve a empezar la frase. Si no, corrígelo abajo.';
     $('v-count').textContent = `Faltan ${Math.max(0, MIN_TAPS + 4 - taps.length)} toques`;
-    const rows = [{ name: 'Campana', marks: lane('campana', prefs) }];
+    const bell = lane('campana', { nivel: prefs.nivel, clave: song.clave || '2-3' });
+    const rows = [{ name: 'Campana', marks: bell }];
     if (song.clave) rows.push({ name: 'Clave', marks: lane('clave', { clave: song.clave }) });
-    timeline.draw(rows, bellLabel(prefs.nivel));
+    timeline.draw(rows, bellLabel(bell));
     $('v-timeline').hidden = marking;
     document.querySelectorAll('[name=v-clave]').forEach((i) => { i.checked = i.value === song.clave; });
     $('v-bell').checked = prefs.videoBell !== false;
@@ -98,7 +99,7 @@ export function createVideo({ $, engine, prefs, toast }) {
       if (song.clave) channels.push('clave');
       const when = engine.now + (time - v) / clock.rate - lag;
       if (when < engine.now) continue;
-      for (const e of eventsAt(0, step, channels, { nivel: prefs.nivel, clave: song.clave })) engine.playAt(e, when);
+      for (const e of eventsAt(0, step, channels, { nivel: prefs.nivel, clave: song.clave || '2-3' })) engine.playAt(e, when);
     }
   }
 
