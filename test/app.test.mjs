@@ -67,3 +67,72 @@ test('el service worker guarda todos los archivos de la app', () => {
   for (const f of listed) assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
   for (const f of readdirSync(new URL('../js', import.meta.url))) assert.ok(listed.includes(`js/${f}`), f);
 });
+
+// ---- v1.1 ----
+const { LESSONS, MODULES, ORDER, moduleGrade, pendingBefore } = await import('../js/lessons.js');
+const { SONGS, SONG_SECTIONS, songEvents } = await import('../js/songs.js');
+const grid = await import('../js/grid.js');
+
+test('cada lección está en un módulo y existe', () => {
+  assert.deepEqual([...ORDER].sort(), Object.keys(LESSONS).sort());
+});
+
+test('la nota decide si está listo para el módulo siguiente', () => {
+  const [a, b] = MODULES;
+  assert.equal(pendingBefore(0, {}), null);
+  assert.equal(pendingBefore(1, {}), 0);
+  const ok = Object.fromEntries(a.ids.map((id) => [id, 80]));
+  assert.equal(pendingBefore(1, ok), null);
+  assert.equal(pendingBefore(1, { ...ok, [a.ids[1]]: 30 }), 0);
+  assert.equal(moduleGrade(a, { ...ok, [a.ids[1]]: 30 }).weakest, a.ids[1]);
+  assert.equal(pendingBefore(2, { ...ok, [b.ids[0]]: 100 }), 1);
+});
+
+test('las canciones usan sonidos y notas válidas', () => {
+  for (const song of SONGS) for (const section of SONG_SECTIONS) for (let c = 0; c < 2; c++) for (let s = 0; s < 16; s++) {
+    for (const e of songEvents(song, c, s, section, {})) {
+      assert.ok(SOUND_NAMES.includes(e.sound), e.sound);
+      if (e.note !== undefined) assert.ok(e.note >= 28 && e.note <= 90, `${song.id} ${e.note}`);
+    }
+  }
+});
+
+const tapsAt = (t0, period, n, jitter = 0) => Array.from({ length: n }, (_, i) => t0 + i * period + (i % 2 ? jitter : -jitter));
+
+test('el pulso marcado da la velocidad, a tiempo completo o a medio tiempo', () => {
+  assert.ok(Math.abs(60 / grid.fitTaps(tapsAt(10, 60 / 180, 12, 0.02)).T - 180) < 2);
+  assert.ok(Math.abs(60 / grid.fitTaps(tapsAt(10, 120 / 180, 12, 0.02)).T - 180) < 2);
+  assert.equal(grid.fitTaps([1, 1.3, 2.2, 2.4, 3.9, 4, 5.5, 5.7]), null);
+  assert.equal(grid.fitTaps([1, 2]), null);
+});
+
+test('las anclas corrigen una banda que acelera y el 1 se puede mover', () => {
+  let a = grid.addAnchor([], { t: 10, T: 0.3333 });
+  assert.equal(grid.beatAt(a, 10), 0);
+  // 60 s después la banda va 0.1 s adelantada
+  a = grid.addAnchor(a, { t: 10 + 180 * 0.3333 - 0.1, T: 0.332 });
+  assert.equal(a[1].beat, 4); // 180 tiempos = 22 vueltas y 4
+  assert.ok(Math.abs(grid.beatAt(a, a[1].t - 1e-6) - 4) < 0.01);
+  const moved = grid.markOne([{ t: 10, T: 0.5, beat: 0 }], 11.02);
+  assert.equal(Math.round(grid.beatAt(moved, 11)) % 8, 0);
+  const seq = [];
+  let t = 9.99;
+  for (let i = 0; i < 17; i++) { const n = grid.nextStep([{ t: 10, T: 0.5, beat: 0 }], t); seq.push(n.step); t = n.time; }
+  assert.deepEqual(seq, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0]);
+});
+
+test('reconoce enlaces de YouTube y las marcas viajan en el enlace', () => {
+  for (const url of ['https://youtu.be/abcdefghijk?si=x', 'https://www.youtube.com/watch?list=1&v=abcdefghijk', 'https://m.youtube.com/watch?v=abcdefghijk&t=3', 'mira https://youtube.com/shorts/abcdefghijk']) {
+    assert.equal(grid.videoId(url), 'abcdefghijk', url);
+  }
+  assert.equal(grid.videoId('https://vimeo.com/1'), null);
+  const song = { id: 'abcdefghijk', clave: '2-3', anchors: [{ t: 10.5, T: 0.33333, beat: 3 }], marks: [{ t: 60, coro: true }] };
+  assert.deepEqual(grid.decodeSong(grid.encodeSong(song)), song);
+  assert.equal(grid.decodeSong('basura'), null);
+});
+
+test('las marcas de coro', () => {
+  let m = grid.addMark([], 30, true);
+  m = grid.addMark(m, 60, false);
+  assert.deepEqual([10, 40, 70].map((t) => grid.inChorus(m, t)), [false, true, false]);
+});

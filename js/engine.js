@@ -1,10 +1,10 @@
 import { STEPS } from './patterns.js';
-import { SOUND_NAMES, renderSound } from './synth.js';
+import { BASE_NOTE, SOUND_NAMES, renderSound } from './synth.js';
 
 const LOOKAHEAD = 0.12; // segundos programados por adelantado
 const TICK = 25; // ms entre revisiones
 
-const LEVELS = { clave: 0.6, campana: 0.75, congas: 0.6, cascara: 0.32, bongo: 0.4, bajo: 0.75, pulso: 0.35 };
+const LEVELS = { clave: 0.6, campana: 0.75, congas: 0.6, cascara: 0.32, bongo: 0.4, bajo: 0.75, pulso: 0.35, piano: 0.24, melodia: 0.3 };
 
 // Reloj y mezcla. Quien lo usa entrega `source(cycle, step)` con los eventos de cada corchea.
 export class Engine {
@@ -60,7 +60,7 @@ export class Engine {
   #play(sound, gain, time, target, note) {
     const src = this.#ctx.createBufferSource();
     src.buffer = this.#buffers[sound];
-    if (note !== undefined) src.playbackRate.value = 2 ** ((note - 36) / 12);
+    if (note !== undefined) src.playbackRate.value = 2 ** ((note - BASE_NOTE[sound]) / 12);
     const amp = this.#ctx.createGain();
     amp.gain.value = gain;
     src.connect(amp).connect(target);
@@ -72,6 +72,31 @@ export class Engine {
   // Golpe del usuario: suena ya mismo.
   hit(sound) {
     this.#play(sound, 1, 0, this.#hits);
+  }
+
+  // Suena un evento en un instante futuro del reloj de audio.
+  playAt({ sound, gain, channel, note }, time) {
+    this.#play(sound, gain, time, this.#channels[channel], note);
+  }
+
+  get now() {
+    return this.#ctx?.currentTime ?? 0;
+  }
+
+  // Frase suelta: [{ at: segundos desde ya, ...evento }]. Devuelve cuánto dura.
+  async phrase(events) {
+    this.stop();
+    const turn = (this.turn = {});
+    await this.unlock();
+    if (this.turn !== turn) return 0;
+    const start = this.now + 0.08;
+    for (const e of events) this.playAt(e, start + e.at);
+    return Math.max(...events.map((e) => e.at)) + 0.5;
+  }
+
+  silence() {
+    for (const src of this.#live) src.stop();
+    this.#live.clear();
   }
 
   // Momento de la música que el usuario estaba oyendo cuando ocurrió el evento táctil.
@@ -111,8 +136,7 @@ export class Engine {
     this.playing = false;
     clearInterval(this.#timer);
     cancelAnimationFrame(this.#frame);
-    for (const src of this.#live) src.stop();
-    this.#live.clear();
+    this.silence();
   }
 
   #schedule() {

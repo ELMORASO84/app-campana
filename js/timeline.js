@@ -1,0 +1,43 @@
+import { STEPS } from './patterns.js';
+
+const el = (tag, cls, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+
+// Dibuja los 8 tiempos en dos compases. rows: [{ name, marks, off }]
+export function createTimeline(box) {
+  let columns = [];
+  let lit = -1;
+  return {
+    draw(rows, label) {
+      columns = Array.from({ length: STEPS }, () => []);
+      box.replaceChildren(...[0, 8].map((from) => {
+        const bar = el('div', 'bar');
+        const all = [{ name: '', cls: 'nums' }, ...rows];
+        for (const { name, marks, off, cls } of all) {
+          const row = el('div', `row ${cls ?? ''} ${off ? 'off' : ''}`);
+          row.append(el('b', '', name));
+          for (let i = from; i < from + 8; i++) {
+            const cell = el('div', i % 2 ? 'cell y' : 'cell');
+            if (!marks) cell.textContent = i % 2 ? 'y' : i / 2 + 1;
+            else if (marks[i]) cell.append(el('i', `dot ${marks[i]}`));
+            columns[i].push(cell);
+            row.append(cell);
+          }
+          bar.append(row);
+        }
+        return bar;
+      }));
+      box.setAttribute('aria-label', label);
+      lit = -1;
+    },
+    show(step) {
+      if (step === lit) return;
+      columns[lit]?.forEach((c) => c.classList.remove('now'));
+      columns[step]?.forEach((c) => c.classList.add('now'));
+      lit = step;
+    },
+  };
+}
+
+export const bellLabel = (nivel) => (nivel === 'boca'
+  ? 'Campana: boca en 1, 3, 5 y 7'
+  : 'Campana: boca en 1, 3, 5 y 7; cuerpo en 2, 4, 6 y 8 y en su y');

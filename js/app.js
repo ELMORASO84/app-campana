@@ -1,126 +1,123 @@
 import { Engine } from './engine.js';
-import { STEPS, eventsAt, lane } from './patterns.js';
-import { createExercises } from './exercises.js';
+import { eventsAt, lane } from './patterns.js';
+import { LESSONS, MODULES, ORDER, PASS, createActivity, moduleGrade, pendingBefore } from './lessons.js';
+import { SONGS, SONG_SECTIONS, songEvents } from './songs.js';
+import { median, nearest } from './judge.js';
+import { perform } from './perform.js';
+import { bellLabel, createTimeline } from './timeline.js';
+import { createVideo } from './video.js';
 import { initUpdates } from './updates.js';
 
 const $ = (id) => document.getElementById(id);
+const make = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
 const PREFS = 'campana:prefs';
-const VIEWS = ['practicar', 'entrar', 'guia'];
+const SCORES = 'campana:notas';
 
 const INSTRUMENTS = [
   ['campana', 'Campana', 'La que estás aprendiendo'],
   ['clave', 'Clave', 'La llave de todo el ritmo'],
-  ['pulso', 'Pulso', 'Metrónomo, más agudo en el 1'],
-  ['congas', 'Congas', 'Base rítmica'],
-  ['cascara', 'Cáscara', 'Base rítmica, timbales'],
-  ['bajo', 'Bajo', 'Base rítmica'],
+  ['pulso', 'Pulso', 'Clic, más agudo en el 1'],
+  ['congas', 'Congas', 'Acompañamiento'],
+  ['cascara', 'Cáscara', 'Acompañamiento, timbales'],
+  ['bajo', 'Bajo', 'Acompañamiento'],
 ];
 const ALL = INSTRUMENTS.map(([id]) => id);
+const BAND = ['congas', 'bajo'];
 
-const prefs = {
-  bpm: 90, clave: '2-3', nivel: 'boca', auto: false, offset: 0,
-  mute: { congas: true, cascara: true, bajo: true }, solo: {},
+const IDEAS = [
+  'El Preso, Fruko y sus Tesos', 'Rebelión, Joe Arroyo', 'Cali Pachanguero, Grupo Niche',
+  'Llorarás, Oscar D’León', 'Quimbara, Celia Cruz', 'Oye cómo va, Tito Puente',
+];
+
+const load = (key, fallback) => {
+  try { return Object.assign(fallback, JSON.parse(localStorage.getItem(key))); } catch { return fallback; }
 };
-try {
-  Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS)));
-} catch { /* sin preferencias guardadas */ }
-const save = () => {
-  try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* modo privado */ }
+const write = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* modo privado */ }
 };
+const prefs = load(PREFS, {
+  bpm: 70, clave: '2-3', nivel: 'boca', auto: false, offset: 0,
+  mute: { clave: true, congas: true, cascara: true, bajo: true }, solo: {},
+});
+const scores = load(SCORES, {});
+const save = () => write(PREFS, prefs);
 
 const engine = new Engine();
 engine.offset = prefs.offset;
 
-// ---- Mezcla ----
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2600);
+}
+
+// ---- Mezcla de Practicar ----
 const audible = (id) => (Object.values(prefs.solo).some(Boolean) ? !!prefs.solo[id] : !prefs.mute[id]);
 const labMix = () => Object.fromEntries(ALL.map((id) => [id, audible(id) ? 1 : 0]));
+const mixButtons = [];
 
 function buildMixer() {
   for (const [id, name, hint] of INSTRUMENTS) {
-    const row = document.createElement('div');
-    row.innerHTML = `<span>${name}<small>${hint}</small></span>
-      <button type="button" class="m" aria-label="Silenciar ${name}">Silenciar</button>
-      <button type="button" class="s" aria-label="Solo ${name}">Solo</button>`;
-    for (const [cls, key] of [['m', 'mute'], ['s', 'solo']]) {
-      const button = row.querySelector(`.${cls}`);
-      button.setAttribute('aria-pressed', !!prefs[key][id]);
-      button.onclick = () => {
-        prefs[key][id] = !prefs[key][id];
-        button.setAttribute('aria-pressed', prefs[key][id]);
-        save();
-        engine.setMix(labMix());
-        buildTimeline();
-      };
+    const row = make('div', {}, make('span', { textContent: name }, make('small', { textContent: hint })));
+    for (const [cls, key, label] of [['m', 'mute', 'Silenciar'], ['s', 'solo', 'Solo']]) {
+      const button = make('button', { type: 'button', className: cls, textContent: label });
+      button.setAttribute('aria-label', `${label} ${name}`);
+      button.onclick = () => { prefs[key][id] = !prefs[key][id]; mixChanged(); };
+      mixButtons.push(() => button.setAttribute('aria-pressed', !!prefs[key][id]));
+      row.append(button);
     }
     $('mixer').append(row);
   }
 }
+function mixChanged() {
+  save();
+  if (view === 'practicar') engine.setMix(labMix());
+  mixButtons.forEach((f) => f());
+  $('band').checked = BAND.every((id) => !prefs.mute[id]);
+  drawLab();
+}
+$('band').onchange = (e) => {
+  for (const id of BAND) prefs.mute[id] = !e.target.checked;
+  mixChanged();
+};
 
-// ---- Compás ----
-let columns = [];
-function buildTimeline() {
-  const rows = [['campana', 'Campana'], ['clave', 'Clave']];
-  for (const [id, name] of [['congas', 'Congas'], ['cascara', 'Cáscara'], ['bajo', 'Bajo']]) {
-    if (audible(id)) rows.push([id, name]);
+// ---- Compás y campana en pantalla ----
+const labLine = createTimeline($('timeline'));
+const gameLine = createTimeline($('g-timeline'));
+function drawLab() {
+  const rows = [{ name: 'Campana', marks: lane('campana', prefs), off: !audible('campana') }];
+  for (const [id, name] of [['clave', 'Clave'], ['congas', 'Congas'], ['cascara', 'Cáscara'], ['bajo', 'Bajo']]) {
+    if (audible(id)) rows.push({ name, marks: lane(id, prefs) });
   }
-  columns = Array.from({ length: STEPS }, () => []);
-  const bars = [0, 8].map((from) => {
-    const bar = document.createElement('div');
-    bar.className = 'bar';
-    const addRow = (label, cls, fill) => {
-      const row = document.createElement('div');
-      row.className = `row ${cls}`;
-      row.append(Object.assign(document.createElement('b'), { textContent: label }));
-      for (let i = from; i < from + 8; i++) {
-        const cell = document.createElement('div');
-        cell.className = i % 2 ? 'cell y' : 'cell';
-        fill(cell, i);
-        columns[i].push(cell);
-        row.append(cell);
-      }
-      bar.append(row);
-    };
-    addRow('', 'nums', (cell, i) => { cell.textContent = i % 2 ? 'y' : i / 2 + 1; });
-    for (const [id, name] of rows) {
-      const marks = lane(id, prefs);
-      addRow(name, audible(id) ? '' : 'off', (cell, i) => {
-        if (marks[i]) cell.append(Object.assign(document.createElement('i'), { className: `dot ${marks[i]}` }));
-      });
-    }
-    return bar;
-  });
-  $('timeline').replaceChildren(...bars);
-  $('timeline').setAttribute('aria-label',
-    `Compás de 8 tiempos, clave ${prefs.clave}, campana ${prefs.nivel === 'boca' ? 'solo boca en 1, 3, 5 y 7' : 'boca en 1, 3, 5 y 7; cuerpo en 2, 4, 6 y 8 con su y'}`);
+  labLine.draw(rows, bellLabel(prefs.nivel));
 }
-
-let lit = -1;
 function showStep(step) {
-  columns[lit]?.forEach((c) => c.classList.remove('now'));
-  columns[step]?.forEach((c) => c.classList.add('now'));
-  lit = step;
-  showCount(step);
-}
-function showCount(step) {
+  labLine.show(step);
+  gameLine.show(step);
   $('count').textContent = Math.floor(Math.max(0, step) / 2) + 1;
   $('count').parentElement.classList.toggle('y', step % 2 === 1);
 }
 
-// ---- Campana en pantalla ----
 const flashes = {};
 function flash(zone) {
   const pad = $(`pad-${zone}`);
   pad.classList.add('on');
   clearTimeout(flashes[zone]);
-  flashes[zone] = setTimeout(() => pad.classList.remove('on'), 110);
+  flashes[zone] = setTimeout(() => pad.classList.remove('on'), 130);
 }
-const flashMark = (mark) => mark && flash(mark === 'B' ? 'boca' : 'cuerpo');
 
+let activity = null;
 async function strike(zone, event) {
   flash(zone);
   await engine.unlock();
   engine.hit(zone);
-  exercises.onHit(zone, event);
+  if (running) activity?.hit?.(zone, engine.heardAt(event));
 }
 for (const zone of ['boca', 'cuerpo']) {
   const pad = $(`pad-${zone}`);
@@ -132,13 +129,16 @@ for (const zone of ['boca', 'cuerpo']) {
   });
 }
 
-// ---- Transporte ----
+// ---- Arrancar y parar ----
+let running = false;
 let wakeLock;
 let session = 0;
-function setPlaying(on) {
+function setRunning(on) {
+  running = on;
   $('play').classList.toggle('playing', on);
   $('play').setAttribute('aria-label', on ? 'Parar' : 'Tocar');
-  document.querySelectorAll('[name=ejercicio], #ex-demo').forEach((el) => { el.disabled = on; });
+  $('g-start').textContent = on ? 'Parar' : 'Empezar';
+  document.querySelectorAll('[name=g-nivel], #g-guide').forEach((node) => { node.disabled = on; });
   const mine = ++session;
   wakeLock?.release().catch(() => {});
   wakeLock = null;
@@ -152,9 +152,21 @@ function setPlaying(on) {
 
 function stop() {
   engine.stop();
-  exercises.onStop();
-  setPlaying(false);
+  activity?.stop?.();
+  activity = null;
+  setRunning(false);
   showStep(-1);
+}
+
+async function run(starter) {
+  stop();
+  setRunning(true);
+  try {
+    await starter();
+  } catch (error) {
+    console.error(error);
+    stop();
+  }
 }
 
 function startLab() {
@@ -166,66 +178,368 @@ function startLab() {
     },
     onStep({ step }) {
       showStep(step);
-      if (audible('campana')) flashMark(lane('campana', prefs)[step]);
+      const mark = lane('campana', prefs)[step];
+      if (mark && audible('campana')) flash(mark === 'B' ? 'boca' : 'cuerpo');
     },
   });
 }
 
+// La velocidad de Practicar se recuerda; la de cada lección empieza en la suya.
 function setBpm(value) {
-  prefs.bpm = engine.bpm = Math.min(220, Math.max(50, Math.round(value)));
-  $('bpm').value = $('bpm-out').textContent = prefs.bpm;
-  save();
+  engine.bpm = Math.min(220, Math.max(50, Math.round(value)));
+  $('bpm').value = $('bpm-out').textContent = engine.bpm;
+  if (view === 'practicar') { prefs.bpm = engine.bpm; save(); }
 }
 
-async function run(starter) {
-  stop();
-  setPlaying(true);
-  try {
-    await starter();
-  } catch (error) {
-    console.error(error);
-    stop();
+// ---- Módulos y notas ----
+const gradeClass = (n) => (n === undefined ? '' : n >= PASS ? 'ok' : 'low');
+const gradeTag = (n) => make('b', { textContent: n ?? '–', className: gradeClass(n) });
+const moduleOf = (id) => MODULES.findIndex((m) => m.ids.includes(id));
+
+// Lo que conviene hacer ahora: la primera lección sin aprobar del primer módulo pendiente.
+function nextLesson() {
+  const pending = pendingBefore(MODULES.length, scores);
+  if (pending === null) return null;
+  const module = MODULES[pending];
+  return module.ids.find((id) => scores[id] === undefined) ?? moduleGrade(module, scores).weakest;
+}
+
+function renderPath() {
+  const id = nextLesson();
+  const hero = $('next-up');
+  if (id) {
+    const lesson = LESSONS[id];
+    const fresh = !Object.keys(scores).length;
+    hero.replaceChildren(
+      make('small', { textContent: fresh ? 'Empieza aquí, desde cero' : scores[id] === undefined ? 'Sigue con' : 'Para reforzar' }),
+      make('h2', { textContent: lesson.title }),
+      make('p', { textContent: `Módulo ${moduleOf(id) + 1}: ${MODULES[moduleOf(id)].name}` }),
+      make('a', { href: `#aprender/${id}`, textContent: 'Empezar' }),
+    );
+  } else {
+    hero.replaceChildren(
+      make('h2', { textContent: '¡Aprobaste los 5 módulos!' }),
+      make('p', { textContent: 'Ahora toca encima de canciones de verdad.' }),
+      make('a', { href: '#canciones', textContent: 'Ir a Canciones' }),
+    );
   }
+  $('path').replaceChildren(...MODULES.map((module, i) => {
+    const g = moduleGrade(module, scores);
+    const note = g.passed ? 'Aprobado' : g.complete ? 'Toca reforzar' : `${g.done} de ${module.ids.length} lecciones`;
+    return make('a', { className: `mod ${g.passed ? 'ok' : ''}`, href: `#aprender/modulo-${i + 1}` },
+      make('i', { textContent: i + 1 }),
+      make('span', { textContent: module.name }, make('small', { textContent: note })),
+      gradeTag(g.done ? g.grade : undefined));
+  }));
 }
 
-const exercises = createExercises({
-  $, engine, prefs, save, run, stop, showCount, flashMark, clearLab: () => showStep(-1),
+function reinforceBox(target, message) {
+  const pending = pendingBefore(target, scores);
+  if (pending === null) return null;
+  const module = MODULES[pending];
+  const g = moduleGrade(module, scores);
+  const lesson = module.ids.find((id) => scores[id] === undefined) ?? g.weakest;
+  const why = g.complete
+    ? `Tu nota en el módulo ${pending + 1} es ${g.grade} y necesitas ${PASS}.`
+    : `Te faltan lecciones del módulo ${pending + 1}, «${module.name}».`;
+  return make('div', { className: 'warn' },
+    make('p', {}, make('strong', { textContent: message }), ` ${why}`),
+    make('a', { href: `#aprender/${lesson}`, textContent: `Reforzar: ${LESSONS[lesson].title}` }));
+}
+
+function renderModule(index) {
+  const module = MODULES[index];
+  const g = moduleGrade(module, scores);
+  const warn = reinforceBox(index, 'Todavía no estás listo para este módulo.');
+  $('modulo').replaceChildren(
+    make('a', { className: 'back', href: '#aprender', textContent: 'Módulos' }),
+    make('h2', { textContent: `${index + 1}. ${module.name}` }),
+    make('p', { textContent: g.passed ? `Aprobado con ${g.grade} de 100.` : `Para aprobar necesitas ${PASS} de 100 en promedio.${g.done ? ` Vas en ${g.grade}.` : ''}` }),
+    ...(warn ? [warn, make('p', { className: 'fine', textContent: 'Puedes mirar y probar las lecciones, pero te van a costar más.' })] : []),
+    make('div', { className: 'list' }, ...module.ids.map((id) => make('a', { href: `#aprender/${id}` },
+      make('span', { textContent: LESSONS[id].title }, make('small', { textContent: scores[id] === undefined ? 'Sin hacer' : 'Tu mejor nota' })),
+      gradeTag(scores[id])))),
+  );
+}
+
+// ---- Pantalla de ejercicio (lecciones y canciones de la app) ----
+let game = null; // { kind: 'lesson' | 'song', id, lesson | song }
+
+const status = (text, cue = false) => {
+  if ($('g-status').textContent !== text) $('g-status').textContent = text;
+  $('g-status').classList.toggle('cue', cue);
+};
+const hideCount = (hidden) => {
+  $('stage').classList.toggle('sin-cuenta', hidden);
+  $('g-timeline').hidden = hidden || game?.timeline === false;
+};
+
+function choices(options, { onPick, onReplay, onNext, reveal } = {}) {
+  const nodes = options.map((option) => {
+    const button = make('button', { type: 'button', textContent: option.name }, make('small', { textContent: option.hint }));
+    if (reveal) {
+      button.disabled = true;
+      if (option === reveal.answer) button.className = 'right';
+      else if (option === reveal.option) button.className = 'wrong';
+    } else button.onclick = () => onPick(option);
+    return button;
+  });
+  if (onReplay) nodes.push(make('button', { type: 'button', className: 'wide', textContent: 'Oír otra vez', onclick: onReplay }));
+  if (onNext) nodes.push(make('button', { type: 'button', className: 'wide next', textContent: 'Seguir', onclick: onNext }));
+  $('g-choices').replaceChildren(...nodes);
+  $('g-choices').hidden = false;
+}
+
+function finish({ title, lines, taps, score = null, delayHint }) {
+  const { kind, id } = game;
+  stop();
+  prepareGame();
+  const box = $('g-result');
+  const actions = make('div', { className: 'actions' });
+  const again = make('button', { type: 'button', textContent: 'Repetir', onclick: startGame });
+  box.replaceChildren(make('h3', { textContent: title }));
+  if (kind === 'lesson' && score !== null) {
+    const index = moduleOf(id);
+    const before = moduleGrade(MODULES[index], scores);
+    scores[id] = Math.max(scores[id] ?? 0, score);
+    write(SCORES, scores);
+    const after = moduleGrade(MODULES[index], scores);
+    const passed = score >= PASS;
+    box.prepend(make('p', { className: 'grade' }, make('b', { textContent: score }), `de 100. ${passed ? 'Aprobado' : `Necesitas ${PASS}`}`));
+    if (after.passed && !before.passed) lines = [...lines, `¡Aprobaste el módulo ${index + 1} con ${after.grade}!`];
+    const next = ORDER[ORDER.indexOf(id) + 1];
+    const forward = next && make('a', { href: `#aprender/${next}`, textContent: `Siguiente: ${LESSONS[next].title}` });
+    const pending = pendingBefore(index, scores);
+    if (passed) {
+      if (moduleOf(next) !== index && next && !after.passed) {
+        const weak = LESSONS[after.weakest];
+        lines = [...lines, `Para pasar al módulo ${index + 2} te falta subir la nota de este.`];
+        actions.append(make('a', { href: `#aprender/${after.weakest}`, textContent: `Reforzar: ${weak.title}` }), again);
+      } else actions.append(forward || make('a', { href: '#canciones', textContent: 'Ir a Canciones' }), again);
+    } else {
+      actions.append(again);
+      // Con nota baja se manda a reforzar lo anterior: lo pendiente o, si todo está aprobado, lo más flojo.
+      const back = pending ?? (index > 0 && score < 50 ? index - 1 : null);
+      if (back !== null) {
+        const g = moduleGrade(MODULES[back], scores);
+        const weak = MODULES[back].ids.find((x) => scores[x] === undefined) ?? g.weakest;
+        lines = [...lines, `Aún no estás listo para este ejercicio. Refuerza primero el módulo ${back + 1}, «${MODULES[back].name}».`];
+        actions.prepend(make('a', { href: `#aprender/${weak}`, textContent: `Reforzar: ${LESSONS[weak].title}` }));
+      }
+    }
+  } else actions.append(again);
+  if (taps) {
+    box.append(make('p', { textContent: 'Tocaste en estos tiempos:' }),
+      make('ul', { className: 'taps' }, ...taps.map((t) => make('li', { textContent: t.beat, className: t.ok ? 'ok' : '' }))));
+  }
+  for (const line of lines) box.append(make('p', { textContent: line }));
+  box.append(actions);
+  box.hidden = false;
+  $('g-delay').hidden = !(delayHint || taps || (game.type === 'perform' && score !== null && score < PASS));
+  status('');
+  $('g-status').hidden = true;
+  box.scrollIntoView({ block: 'center' });
+}
+
+const ui = { status, showStep, flash, hideCount, choices, finish };
+const isEar = () => game.type === 'quiz' || game.type === 'echo';
+const gameNivel = () => (game.kind === 'song' ? prefs.nivel : game.lesson.piece?.nivel);
+
+function prepareGame() {
+  $('g-result').hidden = true;
+  $('g-status').hidden = false;
+  $('g-choices').hidden = true;
+  $('g-start').hidden = !isEar();
+  $('stage-jugar').hidden = game.type === 'quiz';
+  $('g-delay').hidden = true;
+  const nivel = gameNivel();
+  game.timeline = !!nivel || !!game.lesson?.help || game.type === 'pulse';
+  const everyBeat = Array.from({ length: 16 }, (_, i) => (i % 2 ? null : 'B'));
+  const onlyOne = Array.from({ length: 16 }, (_, i) => (i ? null : 'B'));
+  if (game.timeline) gameLine.draw([{ name: 'Campana', marks: nivel ? lane('campana', { nivel }) : game.type === 'pulse' ? everyBeat : onlyOne }], nivel ? bellLabel(nivel) : 'Dónde tocar');
+  hideCount(isEar() || (game.type === 'one' && !game.lesson.help));
+  if (game.type === 'quiz') {
+    status('Oye cada tarjeta las veces que quieras');
+    createActivity(game.lesson, { engine, ui }).intro();
+  } else status(game.type === 'echo' ? 'Toca «Empezar» y escucha' : 'Toca ▶ abajo para empezar');
+}
+
+function openGame(next) {
+  game = next;
+  const { kind } = game;
+  $('g-title').textContent = kind === 'song' ? game.song.name : game.lesson.title;
+  $('g-text').textContent = kind === 'song'
+    ? 'Escucha en el verso y toca en el coro. Cuatro clics te avisan antes de entrar.'
+    : game.lesson.text;
+  $('back').textContent = kind === 'song' ? 'Canciones' : `Módulo ${moduleOf(game.id) + 1}`;
+  $('back').href = kind === 'song' ? '#canciones' : `#aprender/modulo-${moduleOf(game.id) + 1}`;
+  $('g-nivel').hidden = kind !== 'song';
+  $('g-guide-row').hidden = game.type !== 'perform';
+  $('g-guide').checked = kind === 'song';
+  document.querySelectorAll('[name=g-nivel]').forEach((i) => { i.checked = i.value === prefs.nivel; });
+  prepareGame();
+  setBpm(kind === 'song' ? game.song.bpm : game.lesson.bpm ?? 90);
+}
+
+function startGame() {
+  return run(() => {
+    prepareGame();
+    engine.setMix({});
+    if (game.type === 'perform') {
+      const piece = game.kind === 'song'
+        ? { nivel: prefs.nivel, sections: SONG_SECTIONS, source: (c, s, section) => songEvents(game.song, c, s, section, {}) }
+        : game.lesson.piece;
+      activity = perform({ engine, ui, piece, guide: $('g-guide').checked, finish });
+    } else activity = createActivity(game.lesson, { engine, ui });
+    $('g-status').scrollIntoView({ block: 'nearest' });
+    return activity.start();
+  });
+}
+$('g-start').onclick = () => {
+  if (!running) { startGame(); return; }
+  stop();
+  prepareGame();
+};
+document.querySelectorAll('[name=g-nivel]').forEach((input) => {
+  input.onchange = () => { setNivel(input.value); prepareGame(); };
 });
 
+// Diez toques sobre un clic constante para medir cuánto tarda el sonido en este equipo.
+$('calibrate').onclick = () => run(() => {
+  const TOTAL = 10;
+  const hits = [];
+  prepareGame();
+  $('stage-jugar').hidden = false;
+  hideCount(true);
+  engine.setMix({});
+  setBpm(100);
+  status(`Toca la campana con cada clic. Faltan ${TOTAL}`, true);
+  $('g-status').scrollIntoView({ block: 'center' });
+  activity = {
+    hit(zone, time) {
+      hits.push(time);
+      if (hits.length < TOTAL) { status(`Toca la campana con cada clic. Faltan ${TOTAL - hits.length}`, true); return; }
+      const clicks = engine.log.filter((s) => s.step % 4 === 0);
+      // Los dos primeros toques son para tomar el pulso.
+      const errors = hits.slice(2).map((t) => nearest(t, clicks).error + engine.offset);
+      const mid = median(errors);
+      const spread = median(errors.map((e) => Math.abs(e - mid)));
+      const bad = spread > 0.06 || Math.abs(mid) > 0.4;
+      if (!bad) { prefs.offset = engine.offset = mid; save(); }
+      stop();
+      openGame(game);
+      toast(bad ? 'Los toques salieron disparejos. Repite el ajuste con calma.' : 'Listo: la app quedó ajustada a tu celular.');
+    },
+  };
+  return engine.start({ source: (c, s) => (s % 4 === 0 ? [{ channel: 'pulso', sound: 'pulsoFuerte', gain: 1 }] : []) });
+});
+
+// ---- Canciones ----
+const video = createVideo({ $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast });
+
+function renderSongs() {
+  $('song-list').replaceChildren(...SONGS.map((song) => make('a', { href: `#canciones/${song.id}` },
+    make('span', { textContent: song.name }, make('small', { textContent: `${song.speed}, ${song.bpm} BPM` })))));
+  $('my-songs').replaceChildren(...video.songs.map((song) => make('a', { href: `#canciones/video/${song.id}` },
+    make('span', { textContent: song.title || 'Canción de YouTube' },
+      make('small', { textContent: song.clave ? `Clave ${song.clave}` : 'Clave sin elegir' })))));
+}
+$('ideas').append(...IDEAS.map((name) => make('a', {
+  textContent: name, target: '_blank', rel: 'noopener',
+  href: `https://www.youtube.com/results?search_query=${encodeURIComponent(name.replace(',', ''))}`,
+})));
+$('v-form').onsubmit = (e) => {
+  e.preventDefault();
+  const id = video.videoId($('v-url').value);
+  if (!id) { toast('Ese no parece un enlace de YouTube'); return; }
+  $('v-url').value = '';
+  location.hash = `#canciones/video/${id}`;
+};
+$('v-remove').onclick = () => {
+  video.remove(location.hash.split('/')[2]);
+  location.hash = '#canciones';
+};
+$('v-share').onclick = () => share('Toca la campana conmigo en esta canción', video.link());
+
+// ---- Transporte ----
 $('play').onclick = () => {
-  if ($('play').classList.contains('playing')) stop();
-  else run(currentView() === 'entrar' ? exercises.start : startLab);
+  if (running) {
+    stop();
+    if (view === 'jugar') prepareGame();
+  } else if (view === 'jugar') startGame();
+  else run(startLab);
 };
 $('bpm').oninput = (e) => setBpm(+e.target.value);
-document.querySelectorAll('[data-bpm]').forEach((b) => { b.onclick = () => setBpm(prefs.bpm + +b.dataset.bpm); });
+document.querySelectorAll('[data-bpm]').forEach((b) => { b.onclick = () => setBpm(engine.bpm + +b.dataset.bpm); });
 $('auto').checked = prefs.auto;
 $('auto').onchange = (e) => { prefs.auto = e.target.checked; save(); };
-for (const name of ['clave', 'nivel']) {
-  document.querySelectorAll(`[name=${name}]`).forEach((input) => {
-    input.checked = input.value === prefs[name];
-    input.onchange = () => { prefs[name] = input.value; save(); buildTimeline(); };
-  });
+function setNivel(value) {
+  prefs.nivel = value;
+  save();
+  document.querySelectorAll('[name=nivel]').forEach((i) => { i.checked = i.value === value; });
+  drawLab();
 }
+document.querySelectorAll('[name=nivel]').forEach((i) => { i.onchange = () => setNivel(i.value); });
+document.querySelectorAll('[name=clave]').forEach((i) => {
+  i.checked = i.value === prefs.clave;
+  i.onchange = () => { prefs.clave = i.value; save(); drawLab(); };
+});
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && $('play').classList.contains('playing')) stop();
+  if (document.hidden && running) {
+    stop();
+    if (view === 'jugar') prepareGame();
+  }
 });
 
-// ---- Navegación ----
-const currentView = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'practicar');
-function showView() {
-  const view = currentView();
+// ---- Navegación: #seccion/detalle ----
+let view = 'aprender';
+const SECTIONS = ['aprender', 'practicar', 'canciones', 'guia'];
+
+function route() {
+  const [first, sub, extra] = location.hash.slice(1).split('/');
+  const section = SECTIONS.includes(first) ? first : 'aprender';
   stop();
-  for (const id of VIEWS) $(id).hidden = id !== view;
+  video.close();
+  $('toast').hidden = true;
+  view = section;
+  if (section === 'aprender') {
+    const module = /^modulo-([1-5])$/.exec(sub ?? '');
+    if (module) { view = 'modulo'; renderModule(module[1] - 1); }
+    else if (Object.hasOwn(LESSONS, sub ?? '')) {
+      view = 'jugar';
+      $('stage-jugar').append($('stage'));
+      openGame({ kind: 'lesson', id: sub, lesson: LESSONS[sub], type: LESSONS[sub].type });
+    } else renderPath();
+  } else if (section === 'canciones') {
+    const song = SONGS.find((s) => s.id === sub);
+    if (song) {
+      view = 'jugar';
+      $('stage-jugar').append($('stage'));
+      openGame({ kind: 'song', id: song.id, song, type: 'perform' });
+    } else if (sub === 'video' && extra) {
+      const shared = extra.length > 11 ? video.decodeSong(extra) : null;
+      const id = shared?.id ?? (/^[\w-]{11}$/.test(extra) ? extra : null);
+      if (id) {
+        view = 'video';
+        engine.setMix({});
+        // Un enlace compartido no pisa las marcas propias.
+        video.open(video.find(id) ?? shared ?? { id });
+      } else renderSongs();
+    } else renderSongs();
+  } else if (section === 'practicar') {
+    $('stage-lab').append($('stage'));
+    $('stage').classList.remove('sin-cuenta');
+    setBpm(prefs.bpm);
+  }
+  document.querySelectorAll('main > .view').forEach((node) => { node.hidden = node.id !== view; });
   document.querySelectorAll('nav a').forEach((a) => {
-    if (a.hash === `#${view}`) a.setAttribute('aria-current', 'page');
+    if (a.hash === `#${section}`) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  $('transport').hidden = view === 'guia';
-  if (view !== 'guia') $(view === 'entrar' ? 'stage-entrar' : 'stage-lab').append($('stage'));
-  exercises.prepare(view === 'entrar');
+  $('transport').hidden = !(view === 'practicar' || (view === 'jugar' && !isEar()));
   scrollTo(0, 0);
 }
-addEventListener('hashchange', showView);
+addEventListener('hashchange', route);
 
 // ---- Instalar y compartir ----
 let installPrompt;
@@ -241,20 +555,24 @@ $('install').onclick = async () => {
 };
 addEventListener('appinstalled', () => { $('install').hidden = true; });
 
-$('share').onclick = async () => {
-  const url = new URL('./', location.href).href;
+async function share(text, url) {
   try {
-    if (navigator.share) await navigator.share({ title: 'Campana', text: 'Aprende a tocar campana de salsa', url });
+    if (navigator.share) await navigator.share({ title: 'Campana', text, url });
     else {
       await navigator.clipboard.writeText(url);
-      $('share').textContent = 'Enlace copiado';
-      setTimeout(() => { $('share').textContent = 'Compartir'; }, 2000);
+      toast('Enlace copiado');
     }
-  } catch { /* el usuario cerró el menú */ }
-};
+  } catch { /* la persona cerró el menú */ }
+}
+$('share').onclick = () => share('Aprende a tocar campana de salsa', new URL('./', location.href).href);
+
+// Canción recibida desde el menú Compartir de Android.
+const incoming = new URLSearchParams(location.search);
+const sharedId = ['url', 'text', 'title'].map((k) => video.videoId(incoming.get(k))).find(Boolean);
+if (location.search) history.replaceState(null, '', `./${sharedId ? `#canciones/video/${sharedId}` : location.hash}`);
 
 buildMixer();
-buildTimeline();
-setBpm(prefs.bpm);
-showView();
+setNivel(prefs.nivel);
+mixChanged();
+route();
 initUpdates($);

@@ -55,9 +55,15 @@ const RECIPES = {
   cascara: [0.12, { partials: [[1650, 0.5, 0.014], [2930, 0.5, 0.012]], noise: { freq: 4200, q: 1.5, level: 0.9, decay: 0.012 } }],
   // Bajo en Do2 (MIDI 36); los armónicos lo hacen audible en el parlante del celular.
   bajo: [0.6, { partials: [[65.41, 1, 0.28], [130.8, 0.8, 0.22], [196.2, 0.4, 0.14], [261.6, 0.2, 0.09]], attack: 0.006 }],
+  // Do4 (MIDI 60)
+  piano: [0.7, { partials: [[261.6, 1, 0.3], [523.3, 0.6, 0.2], [785.5, 0.35, 0.13], [1048, 0.2, 0.09], [1312, 0.1, 0.06]], noise: { freq: 1800, level: 0.12, decay: 0.006 }, attack: 0.002 }],
+  // Do5 (MIDI 72)
+  melodia: [0.7, { partials: [[523.3, 1, 0.3], [1046.5, 0.7, 0.26], [1569.8, 0.45, 0.2], [2093, 0.25, 0.15], [2616, 0.12, 0.1]], attack: 0.02 }],
   pulso: [0.08, { partials: [[1000, 1, 0.012]] }],
   pulsoFuerte: [0.1, { partials: [[1500, 1, 0.018]] }],
 };
 
+// Nota MIDI a la que está afinada cada muestra melódica.
+export const BASE_NOTE = { bajo: 36, piano: 60, melodia: 72 };
 export const SOUND_NAMES = Object.keys(RECIPES);
 export const renderSound = (name, rate) => render(rate, ...RECIPES[name]);

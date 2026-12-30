@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Campana: aprende a tocar campana de salsa</title>
-  <meta name="description" content="Practica la clave y la campana de salsa, golpe por golpe, y aprende a entrar en las canciones sin cruzarte.">
+  <meta name="description" content="Aprende campana de salsa desde cero: ejercicios de oído, lecciones por módulos y canciones para tocar encima.">
   <meta name="theme-color" content="#0d3a32">
   <meta property="og:title" content="Campana: aprende a tocar campana de salsa">
   <meta property="og:description" content="Clave, boca y cuerpo, golpe por golpe. Gratis y sin tiendas: se instala desde el navegador.">
@@ -28,7 +28,91 @@
   </div>
 
   <main>
-    <section id="practicar" class="view" aria-label="Practicar">
+    <section id="aprender" class="view" aria-label="Aprender">
+      <div id="next-up" class="hero"></div>
+      <div id="path"></div>
+    </section>
+
+    <section id="modulo" class="view" aria-label="Módulo" hidden></section>
+
+    <section id="jugar" class="view" aria-label="Ejercicio" hidden>
+      <a id="back" class="back" href="#aprender"></a>
+      <h2 id="g-title"></h2>
+      <p id="g-text"></p>
+      <fieldset id="g-nivel" class="seg wide">
+        <legend>¿Qué vas a tocar?</legend>
+        <label><input type="radio" name="g-nivel" value="boca"><span>Solo boca</span></label>
+        <label><input type="radio" name="g-nivel" value="completa"><span>Patrón completo</span></label>
+      </fieldset>
+      <label id="g-guide-row" class="switch">
+        <input id="g-guide" type="checkbox">
+        <span><strong>Que la app toque conmigo</strong><br>Suena la campana para que la sigas</span>
+      </label>
+      <p id="g-status" class="status" role="status"></p>
+      <div id="g-choices" class="choices"></div>
+      <button id="g-start" class="big" type="button">Empezar</button>
+      <div id="stage-jugar"></div>
+      <div id="g-timeline" class="timeline" role="img"></div>
+      <div id="g-result" class="result" role="status" hidden></div>
+      <p id="g-delay" class="fine">¿Sientes que tocas bien y la app dice que no? <button id="calibrate" class="link" type="button">Ajustar el sonido a tu celular</button>. Los audífonos Bluetooth suenan tarde: mejor usa el parlante.</p>
+    </section>
+
+    <section id="canciones" class="view" aria-label="Canciones" hidden>
+      <h2>Para empezar</h2>
+      <p>Canciones hechas para esta app. Te avisan cuándo escuchar y cuándo entrar.</p>
+      <div id="song-list" class="list"></div>
+      <h2>Con tu canción favorita</h2>
+      <p>Busca la canción en YouTube, copia el enlace y pégalo aquí. Tú marcas el paso y la app pone la campana encima.</p>
+      <form id="v-form" class="paste">
+        <input id="v-url" type="text" inputmode="url" autocomplete="off" placeholder="Enlace de YouTube" aria-label="Enlace de YouTube">
+        <button type="submit">Abrir</button>
+      </form>
+      <div id="my-songs" class="list"></div>
+      <h3>Ideas para buscar</h3>
+      <div id="ideas" class="ideas"></div>
+    </section>
+
+    <section id="video" class="view" aria-label="Tu canción" hidden>
+      <a class="back" href="#canciones">Canciones</a>
+      <div id="v-frame" class="frame"></div>
+      <p id="v-status" class="status" role="status"></p>
+      <div id="v-timeline" class="timeline" role="img"></div>
+      <p id="v-help"></p>
+      <button id="v-tap" class="big tap" type="button">TOCA AQUÍ<small id="v-count"></small></button>
+      <div id="v-tools">
+        <button id="v-one" class="big" type="button">El 1 es ¡ahora!</button>
+        <div class="pair">
+          <button type="button" data-shift="1">Va atrasado: +1</button>
+          <button type="button" data-shift="-1">Va adelantado: −1</button>
+        </div>
+        <fieldset class="seg wide">
+          <legend>Clave: prueba las dos y quédate con la que no pelea con la canción</legend>
+          <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
+          <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
+          <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
+        </fieldset>
+        <div class="pair">
+          <button id="v-coro" type="button">Aquí empieza el coro</button>
+          <button id="v-verso" type="button">Aquí vuelve el verso</button>
+        </div>
+        <p class="fine"><span id="v-marks"></span> <button id="v-clear" class="link" type="button">Borrar marcas</button></p>
+        <label class="switch"><input id="v-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú</span></label>
+        <div class="pair">
+          <button id="v-again" type="button">Se corrió: marcar el paso otra vez</button>
+          <button id="v-share" type="button">Compartir con mis marcas</button>
+        </div>
+        <p class="fine">Velocidad marcada: <strong id="v-bpm"></strong></p>
+      </div>
+      <fieldset class="seg wide">
+        <legend>Velocidad del video</legend>
+        <label><input type="radio" name="v-rate" value="0.5"><span>Muy lento</span></label>
+        <label><input type="radio" name="v-rate" value="0.75"><span>Lento</span></label>
+        <label><input type="radio" name="v-rate" value="1" checked><span>Normal</span></label>
+      </fieldset>
+      <p class="fine"><a id="v-open" target="_blank" rel="noopener">Abrir en YouTube</a> · <button id="v-remove" class="link" type="button">Quitar de mis canciones</button></p>
+    </section>
+
+    <section id="practicar" class="view" aria-label="Practicar" hidden>
       <div id="stage-lab">
         <div id="stage" class="stage">
           <p class="count" aria-hidden="true"><span id="count">1</span><small id="count-y">y</small></p>
@@ -51,53 +135,36 @@
           </svg>
         </div>
       </div>
-
       <div id="timeline" class="timeline" role="img"></div>
       <ul class="legend">
-        <li><i class="dot B"></i>Boca: abierto</li>
-        <li><i class="dot c"></i>Cuerpo: seco</li>
+        <li><i class="dot B"></i>Boca: «tan»</li>
+        <li><i class="dot c"></i>Cuerpo: «ti»</li>
         <li><i class="dot x"></i>Clave</li>
       </ul>
-
       <div class="controls">
-        <fieldset class="seg">
+        <fieldset class="seg wide">
+          <legend>¿Qué quieres tocar?</legend>
+          <label><input type="radio" name="nivel" value="boca"><span>Solo boca</span></label>
+          <label><input type="radio" name="nivel" value="completa"><span>Patrón completo</span></label>
+        </fieldset>
+      </div>
+      <label class="switch">
+        <input id="band" type="checkbox">
+        <span><strong>Con acompañamiento</strong><br>Congas y bajo suenan contigo</span>
+      </label>
+      <details class="more">
+        <summary>Más opciones</summary>
+        <fieldset class="seg wide">
           <legend>Clave</legend>
           <label><input type="radio" name="clave" value="2-3"><span>2-3</span></label>
           <label><input type="radio" name="clave" value="3-2"><span>3-2</span></label>
         </fieldset>
-        <fieldset class="seg wide">
-          <legend>Campana</legend>
-          <label><input type="radio" name="nivel" value="boca"><span>Solo boca</span></label>
-          <label><input type="radio" name="nivel" value="completa"><span>Completa</span></label>
-        </fieldset>
-      </div>
-
-      <h2>Instrumentos</h2>
-      <div id="mixer" class="mixer"></div>
-
-      <label class="switch">
-        <input id="auto" type="checkbox">
-        <span><strong>Subir la velocidad sola</strong><br>5 BPM más cada 4 vueltas</span>
-      </label>
-    </section>
-
-    <section id="entrar" class="view" aria-label="Entrar" hidden>
-      <fieldset class="seg wide steps">
-        <legend>Ejercicio</legend>
-        <label><input type="radio" name="ejercicio" value="uno" checked><span>1. Halla el 1</span></label>
-        <label><input type="radio" name="ejercicio" value="cuenta"><span>2. Cuenta</span></label>
-        <label><input type="radio" name="ejercicio" value="coro"><span>3. Al coro</span></label>
-      </fieldset>
-      <h2 id="ex-title"></h2>
-      <p id="ex-text"></p>
-      <label id="ex-demo-row" class="switch">
-        <input id="ex-demo" type="checkbox">
-        <span><strong>Escuchar el ejemplo</strong><br>La app toca la campana por ti</span>
-      </label>
-      <p id="ex-status" class="status" role="status"></p>
-      <div id="stage-entrar"></div>
-      <div id="ex-result" class="result" role="status" hidden></div>
-      <p class="fine">¿La app dice que vas tarde aunque lo sientas bien? <button id="calibrate" class="link" type="button">Ajustar el retraso del sonido</button>. Usa el parlante o audífonos de cable: los Bluetooth suenan tarde.</p>
+        <div id="mixer" class="mixer"></div>
+        <label class="switch">
+          <input id="auto" type="checkbox">
+          <span><strong>Subir la velocidad sola</strong><br>5 BPM más cada 4 vueltas</span>
+        </label>
+      </details>
     </section>
 
     <section id="guia" class="view guide" aria-label="Guía" hidden>
@@ -127,7 +194,7 @@
           <li><strong>No persigas el bajo.</strong> En la salsa el bajo se adelanta: toca en la «y» del 2 y en el 4, y muchas veces deja el 1 en silencio.</li>
           <li><strong>¿Es el 1 o el 5?</strong> Oye dónde arranca la idea. La frase del coro, del piano y el cambio grande de la canción casi siempre se organizan en grupos de 8 tiempos.</li>
         </ul>
-        <a class="go" href="#entrar" data-ejercicio="uno">Probar el ejercicio 1</a>
+        <a class="go" href="#aprender/uno">Practicar cómo hallar el 1</a>
       </details>
       <details>
         <summary>Clave 2-3 y 3-2</summary>
@@ -161,7 +228,18 @@
           <li>¿Te perdiste? Para, busca el 1 y vuelve a entrar. El silencio se nota menos que una campana cruzada.</li>
         </ol>
         <p>En un grupo, una sola campana de mano a la vez. Si ya hay alguien tocándola, espera tu turno.</p>
-        <a class="go" href="#entrar" data-ejercicio="coro">Probar el ejercicio 3</a>
+        <a class="go" href="#aprender/coro">Practicar la entrada</a>
+      </details>
+      <details>
+        <summary>Usar una canción de YouTube</summary>
+        <ol>
+          <li>En <a href="#canciones">Canciones</a>, pega el enlace. Si instalaste la app en Android, también puedes tocar «Compartir» en YouTube y elegir Campana.</li>
+          <li>Dale ▶ y marca el paso con el botón grande. Así la app aprende la velocidad.</li>
+          <li>Revisa que el 1 caiga donde vuelve a empezar la frase. Si no, toca «El 1 es ¡ahora!».</li>
+          <li>Prueba la clave 2-3 y la 3-2. La correcta se siente encajada; la otra choca con el piano y los coros.</li>
+          <li>Marca dónde empieza el coro y la app te avisará cuándo entrar.</li>
+        </ol>
+        <p>La app no puede escuchar el video, por eso necesita que le marques el paso. En una grabación la banda puede acelerar un poco: si la campana se corre, marca otra vez en ese punto.</p>
       </details>
       <details>
         <summary>Instalar en el celular</summary>
@@ -186,12 +264,14 @@
       <button class="nudge" type="button" data-bpm="5" aria-label="Subir 5 BPM">+</button>
     </div>
     <nav>
+      <a href="#aprender">Aprender</a>
       <a href="#practicar">Practicar</a>
-      <a href="#entrar">Entrar</a>
+      <a href="#canciones">Canciones</a>
       <a href="#guia">Guía</a>
     </nav>
   </div>
 
+  <p id="toast" class="toast" role="status" hidden></p>
   <noscript>Esta app necesita JavaScript para sonar.</noscript>
   <script type="module" src="js/app.js"></script>
 </body>
