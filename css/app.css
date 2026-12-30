@@ -111,6 +111,14 @@ h2 { font-size: 1.15rem; margin: 28px 0 10px; }
 /* Entrar */
 #ex-title { margin-top: 22px; }
 #ex-text { margin: 0 0 14px; }
+.adorno { margin: 0 0 12px; padding: 10px; border: 2px solid var(--linea); border-radius: 12px; }
+.adorno[hidden] { display: none; }
+.adorno p { margin: 0; font-weight: 700; text-align: center; }
+.adorno .timeline { margin-top: 6px; }
+.adorno.soon { border-color: var(--boca); }
+.adorno.now { border-color: var(--boca); background: var(--boca); color: var(--hondo); }
+.adorno.now .bar { color: var(--papel); }
+.descansa { opacity: .35; }
 .status { min-height: 3.4rem; margin: 0 0 10px; display: grid; place-items: center; text-align: center; padding: 8px 12px; border-radius: 12px; background: var(--hondo); font-weight: 700; font-size: 1.1rem; line-height: 1.25; }
 .status.cue { background: var(--boca); color: var(--hondo); }
 .result { scroll-margin-bottom: 170px; margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: var(--papel); color: var(--hondo); }

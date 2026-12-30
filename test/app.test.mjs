@@ -206,3 +206,48 @@ test('los adornos parten de la vuelta normal y caen de nuevo en el 1 con boca', 
   const clave = P.clave['2-3'];
   for (let s = 8; s < 16; s++) assert.equal(ADORNOS.conclave[s] === 'B', clave[s] === 'x');
 });
+
+test('en las canciones se adorna una de cada cuatro vueltas, según la clave y el toque', async () => {
+  const { adornoAt, nextAdorno, lane: bell } = await import('../js/patterns.js');
+  for (const nivel of ['boca', 'completa', 'antigua']) {
+    for (const clave of ['2-3', '3-2']) {
+      const base = bell('campana', { nivel, clave });
+      const names = new Set();
+      for (let lap = -8; lap < 40; lap++) {
+        const a = adornoAt(lap, { nivel, clave });
+        assert.equal(!!a, ((lap % 4) + 4) % 4 === 3);
+        if (!a) continue;
+        names.add(a.name);
+        const rest = 8 - a.half;
+        // Solo cambia el compás que se dibuja.
+        assert.deepEqual(a.marks.slice(rest, rest + 8), base.slice(rest, rest + 8), `${nivel} ${clave} ${a.name}`);
+        assert.notDeepEqual(a.marks, base);
+        assert.equal(a.marks[0], 'B');
+        if (nivel === 'boca') assert.ok(!a.marks.includes('c'));
+      }
+      assert.equal(names.size, nivel === 'boca' ? 3 : 5);
+    }
+  }
+  assert.equal(adornoAt(3, { nivel: 'bachata' }), null);
+  assert.deepEqual([0, 1, 2, 3].map((l) => nextAdorno(l).phase), ['luego', 'luego', 'ya', 'ahora']);
+});
+
+test('la vuelta se cuenta igual aunque la canción tenga varias anclas o cambie de velocidad', () => {
+  const anchors = [{ t: 1, T: 0.5, beat: 6 }, { t: 21, T: 0.4, beat: 6 }, { t: 37, T: 0.4, beat: 7 }];
+  let { time, step } = grid.nextStep(anchors, 1);
+  let lap = null;
+  for (let i = 0; i < 300; i++) {
+    const now = grid.lapAt(anchors, time);
+    if (lap !== null && time < 36) assert.equal(now - lap, step === 0 ? 1 : 0, `${time}`);
+    lap = now;
+    ({ time, step } = grid.nextStep(anchors, time));
+  }
+  assert.ok(lap > 10);
+});
+
+test('en la vuelta adornada suenan los golpes del adorno', async () => {
+  const { adornoAt } = await import('../js/patterns.js');
+  const { marks } = adornoAt(3);
+  const heard = Array.from({ length: 16 }, (_, s) => eventsAt(0, s, ['campana'], { nivel: 'completa', marks })[0]?.sound);
+  assert.deepEqual(heard, marks.map((m) => ({ B: 'boca', c: 'cuerpo' })[m]));
+});

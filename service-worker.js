@@ -1,5 +1,5 @@
 // La versión la cambia tools/version.mjs: al cambiar este archivo, el navegador instala la nueva.
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const CACHE = `campana-${VERSION}`;
 const FILES = [
   './',
@@ -20,6 +20,7 @@ const FILES = [
   'js/live-ear.js',
   'js/patterns.js',
   'js/perform.js',
+  'js/adorno.js',
   'js/phrase.js',
   'js/recorder.js',
   'js/songs.js',

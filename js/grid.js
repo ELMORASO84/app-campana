@@ -65,6 +65,19 @@ export function speedUp(anchors, t, bpm) {
   return anchors.map((a) => ({ ...a, t: t + (a.t - t) * f, T: a.T * f }));
 }
 
+// Número de la vuelta de 8 tiempos que va en t, contando desde la primera ancla.
+export function lapAt(anchors, t) {
+  let at = anchors[0].beat;
+  let i = 0;
+  for (; i + 1 < anchors.length && anchors[i + 1].t <= t; i++) {
+    const a = anchors[i], next = anchors[i + 1];
+    const end = at + Math.max(1, Math.round((next.t - a.t) / a.T));
+    // Si el 1 se corrió entre una y otra, se acomoda a lo más cercano.
+    at = end + ((((next.beat - end + 4) % 8) + 8) % 8) - 4;
+  }
+  return Math.floor((at + (t - anchors[i].t) / local(anchors, t).T + 0.05) / 8);
+}
+
 // Siguiente corchea después de t: { time, step }
 export function nextStep(anchors, t) {
   const { T } = local(anchors, t);

@@ -7,9 +7,9 @@ export function createTimeline(box) {
   let columns = [];
   let lit = -1;
   return {
-    draw(rows, label) {
+    draw(rows, label, bars = [0, 8]) {
       columns = Array.from({ length: STEPS }, () => []);
-      box.replaceChildren(...[0, 8].map((from) => {
+      box.replaceChildren(...bars.map((from) => {
         const bar = el('div', 'bar');
         const all = [{ name: '', cls: 'nums' }, ...rows];
         for (const { name, marks, off, cls } of all) {

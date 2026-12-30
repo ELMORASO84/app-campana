@@ -57,6 +57,34 @@ export function bassNote(cycle, step, roots = ROOTS) {
   return null;
 }
 
+const NAMES = {
+  mezcla: 'Cambia la vuelta', llamado: 'El llamado, cuatro bocas', remate: 'El remate, boca y boca',
+  corrido: 'El corrido, tres abajo', conclave: 'Bocas con la clave',
+};
+const mod = (n, m) => ((n % m) + m) % m;
+
+// En las canciones se adorna una de cada cuatro vueltas, y los adornos se turnan.
+// { name, marks, half: paso donde empieza el compás que cambia } o null si esa vuelta es normal.
+export function adornoAt(lap, { clave = '2-3', nivel = 'completa' } = {}) {
+  if (mod(lap, 4) !== 3 || !['boca', 'completa', 'antigua'].includes(nivel)) return null;
+  // Tocando solo boca sirven los que cambian las bocas.
+  const ids = nivel === 'boca' ? ['llamado', 'remate', 'conclave'] : Object.keys(NAMES);
+  const id = ids[mod(Math.floor(lap / 4), ids.length)];
+  const base = lane('campana', { nivel, clave: '2-3' });
+  let marks = [...base.slice(0, 8), ...ADORNOS[id].slice(8)];
+  if (id === 'mezcla') marks = nivel === 'antigua' ? PATTERNS.campana.completa['2-3'] : ADORNOS.mezcla;
+  if (nivel === 'boca') marks = marks.map((m) => (m === 'B' ? m : null));
+  const half = id === 'mezcla' ? 0 : 8;
+  return clave === '3-2' ? { name: NAMES[id], marks: flip(marks), half: 8 - half } : { name: NAMES[id], marks, half };
+}
+
+// El adorno vigente o el que sigue. phase: 'ahora', 'ya' (en la próxima vuelta) o 'luego'.
+export function nextAdorno(lap, options) {
+  const wait = 3 - mod(lap, 4);
+  const next = adornoAt(lap + wait, options);
+  return next && { ...next, phase: ['ahora', 'ya', 'luego', 'luego'][wait] };
+}
+
 export function lane(channel, { clave = '2-3', nivel = 'completa' } = {}) {
   if (channel === 'clave' || channel === 'cascara') return PATTERNS[channel][clave];
   if (channel === 'campana') return nivel === 'completa' ? PATTERNS.campana.completa[clave] : PATTERNS.campana[nivel];
@@ -81,7 +109,7 @@ export function eventsAt(cycle, step, channels, options) {
       if (note !== null) out.push({ channel, sound: 'bajo', gain: 1, note });
       continue;
     }
-    const mark = lane(channel, options)[step];
+    const mark = (channel === 'campana' && options?.marks ? options.marks : lane(channel, options))[step];
     if (mark) {
       const [sound, gain] = SOUNDS[channel][mark];
       out.push({ channel, sound, gain });
