@@ -224,6 +224,8 @@ h3 { font-size: 1rem; margin: 22px 0 8px; }
 .tap.on { background: var(--papel); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 16px; }
 .pair button { min-height: 54px; padding: 8px 10px; border: 1.5px solid var(--linea); border-radius: 12px; background: none; font-weight: 700; font-size: .92rem; line-height: 1.2; }
+#v-speed-back { display: block; margin: -4px 0 16px; }
+#v-speed-back[hidden] { display: none; }
 #video .fine a { color: var(--papel); }
 .toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 12px 18px; border-radius: 12px; background: var(--papel); color: var(--hondo); font-weight: 700; z-index: 9; box-shadow: 0 6px 24px #0008; }
 nav a { font-size: .9rem; }
