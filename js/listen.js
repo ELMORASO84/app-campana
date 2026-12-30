@@ -302,24 +302,6 @@ export function chirp(rate) {
   });
 }
 
-// raw empieza en el segundo `start`; times son los momentos en que se programó cada silbido.
-export function findDelay(raw, rate, start, times) {
-  const wave = chirp(rate);
-  const max = Math.round(0.6 * rate), score = new Float32Array(max);
-  for (const t of times) {
-    const p = Math.round((t - start) * rate);
-    if (p < 0 || p + max + wave.length > raw.length) return null;
-    for (let d = 0; d < max; d++) {
-      let s = 0;
-      for (let i = 0; i < wave.length; i += 1) s += raw[p + d + i] * wave[i];
-      score[d] += s;
-    }
-  }
-  let best = 0, energy = 0;
-  score.forEach((s, d) => { energy += s * s; if (Math.abs(s) > Math.abs(score[best])) best = d; });
-  return Math.abs(score[best]) > 6 * Math.sqrt(energy / max) ? best / rate : null;
-}
-
 // Baja la frecuencia de muestreo por pedazos, promediando.
 export function createReducer(rate) {
   const ratio = rate / RATE;

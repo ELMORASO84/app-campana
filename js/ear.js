@@ -12,7 +12,7 @@ function ask(message) {
     worker.postMessage({ id: next, ...message });
   });
 }
-export const analyzeInBackground = (signal) => ask({ signal });
+const analyzeInBackground = (signal) => ask({ signal });
 
 export async function analyzeFile(blob) {
   const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await blob.arrayBuffer());
@@ -70,8 +70,9 @@ function whistle(ctx, target) {
 }
 
 // Modo escucha: cada dos segundos entrega lo que oyó, ya analizado y con el instante en que terminó.
+// Con genre sigue el ritmo en vivo; sin genre guarda la canción, y la analiza completa cuando whole() lo pide.
 // output: nodo por donde sale el sonido de la app. onTick se llama seguido, también con la pantalla bloqueada.
-export async function openLive(ctx, output, { genre, onHeard, onTick, onEnd }) {
+export async function openLive(ctx, output, { genre, whole, onHeard, onTick, onEnd }) {
   const input = await openInput(ctx, 2);
   output.connect(input.node, 0, 1);
   whistle(ctx, output);
@@ -81,11 +82,11 @@ export async function openLive(ctx, output, { genre, onHeard, onTick, onEnd }) {
   input.node.port.onmessage = async ({ data }) => {
     reduceMic(data.data, mic);
     reduceOwn(data.own, own);
-    onTick();
+    onTick?.();
     if (busy || mic.length < 2 * RATE) return;
     busy = true;
     const end = data.time + data.data.length / ctx.sampleRate;
-    const message = { live: Float32Array.from(mic), own: Float32Array.from(own), first, genre };
+    const message = { live: Float32Array.from(mic), own: Float32Array.from(own), first, genre, whole: whole?.() };
     mic = []; own = []; first = false;
     try {
       const heard = await ask(message);
@@ -98,49 +99,12 @@ export async function openLive(ctx, output, { genre, onHeard, onTick, onEnd }) {
     }
   };
   return {
+    // Olvida lo oído y empieza de cero.
+    restart() { mic = []; own = []; first = true; },
     stop() {
       open = false;
       output.disconnect(input.node);
       input.close();
     },
-  };
-}
-
-// Graba hasta que se llame stop(). Las capturas quedan en memoria y no salen del celular.
-export async function openMicrophone(ctx) {
-  const input = await openInput(ctx, 1);
-  const reduce = createReducer(ctx.sampleRate);
-  let small = [], start = null, level = 0;
-  const raw = [];
-  let rawStart;
-  input.node.port.onmessage = ({ data }) => {
-    start ??= data.time;
-    rawStart ??= data.time;
-    if (raw.length * data.data.length < ctx.sampleRate * 4) raw.push(data.data);
-    reduce(data.data, small);
-    let e = 0;
-    for (const x of data.data) e += x * x;
-    level = level * 0.9 + Math.sqrt(e / data.data.length) * 0.1;
-  };
-
-  const times = whistle(ctx, ctx.destination);
-
-  let delay;
-  return {
-    get seconds() { return small.length / RATE; },
-    get level() { return level; },
-    get start() { return start; },
-    begin() { small = []; start = null; },
-    signal: () => Float32Array.from(small),
-    // Segundos entre programar un sonido y que el micrófono lo oiga; null si no se alcanzó a oír.
-    delay() {
-      return (delay ??= (() => {
-        const all = new Float32Array(raw.reduce((n, c) => n + c.length, 0));
-        let p = 0;
-        for (const c of raw) { all.set(c, p); p += c.length; }
-        return ask({ raw: all, rate: ctx.sampleRate, start: rawStart, times });
-      })());
-    },
-    stop: input.close,
   };
 }

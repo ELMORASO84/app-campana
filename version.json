@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "fecha": "2026-12-30",
-  "novedades": "El modo escucha ahora sigue bachata y merengue. Y si marcas el 1 donde no es, la app lo corrige cuando está segura."
+  "novedades": "En YouTube la app empieza a tocar a los 25 segundos y sigue oyendo la canción para corregirse sola."
 }
