@@ -55,7 +55,15 @@ export function shift(anchors, t, beats) {
   return anchors.map((a, i) => (i < from ? a : { ...a, beat: (((a.beat + beats) % 8) + 8) % 8 }));
 }
 
-export const markOne = (anchors, t) => shift(anchors, t, -Math.round(beatAt(anchors, t)));
+// whole: corre también lo que ya sonó.
+export const markOne = (anchors, t, whole) => shift(anchors, whole ? -Infinity : t, -Math.round(beatAt(anchors, t)));
+
+// Cambia la velocidad en «bpm» sin mover lo que suena en el segundo t.
+export function speedUp(anchors, t, bpm) {
+  const now = 60 / local(anchors, t).T;
+  const f = now / Math.min(260, Math.max(60, now + bpm));
+  return anchors.map((a) => ({ ...a, t: t + (a.t - t) * f, T: a.T * f }));
+}
 
 // Siguiente corchea después de t: { time, step }
 export function nextStep(anchors, t) {

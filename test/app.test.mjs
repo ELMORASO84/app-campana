@@ -182,3 +182,12 @@ test('la voz dice uno en el 1 y cinco en el 5, con la vocal a los 0,12 s', async
     assert.ok(loud(0.13, 0.17) > 0.3 && loud(0, 0.11) < 0.15, `${name} ${loud(0.13, 0.17)} ${loud(0, 0.11)}`);
   }
 });
+
+test('la velocidad de la campana cambia sin saltar en el momento del toque', () => {
+  const anchors = [{ t: 2, T: 0.5, beat: 0 }, { t: 22, T: 0.5, beat: 0 }];
+  const faster = grid.speedUp(anchors, 12.3, 1);
+  assert.ok(Math.abs(grid.beatAt(faster, 12.3) - grid.beatAt(anchors, 12.3)) < 1e-6);
+  assert.ok(Math.abs(60 / faster[0].T - 121) < 1e-6);
+  const back = grid.speedUp(faster, 12.3, -1);
+  back.forEach((a, i) => assert.ok(Math.abs(a.t - anchors[i].t) < 1e-6));
+});

@@ -3,7 +3,7 @@
 // la app lo oye una vez por el micrófono y guarda el ritmo; marcar el paso a mano queda de respaldo.
 import { voiceAt } from './engine.js';
 import { eventsAt, lane } from './patterns.js';
-import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, extend, fitTaps, inChorus, markOne, nextStep, shift, thin, videoId } from './grid.js';
+import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, extend, fitTaps, inChorus, markOne, nextStep, shift, speedUp, thin, videoId } from './grid.js';
 import { analyzeFile, openLive } from './ear.js';
 import { cleanFiles, deleteFile, getFile, isFileId } from './files.js';
 import { GENRES, rotate } from './listen.js';
@@ -136,7 +136,8 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     $('v-coros').hidden = prefs.parte !== 'coro';
     $('v-voice').checked = !!prefs.voz;
     $('v-bell').checked = prefs.videoBell !== false;
-    if (!marking) $('v-bpm').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
+    if (!marking) $('v-bpm').textContent = $('v-speed').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
+    $('v-speed-back').hidden = !song.speed;
     const coros = song.marks.filter((m) => m.coro).length;
     $('v-marks').textContent = song.marks.length
       ? `${coros} ${coros === 1 ? 'coro marcado' : 'coros marcados'}.`
@@ -290,7 +291,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
       if (gap < 0.3) return;
       Object.assign(song, { heard: true, insist: true });
       song.auto.choice = 0;
-      update({ anchors: song.auto.anchors });
+      update({ anchors: song.auto.anchors, speed: 0 });
       toast('Me fijé otra vez: el 1 va aquí. Si no, márcalo de nuevo');
     }, 10000);
   }
@@ -307,7 +308,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   }
   function use(genre) {
     const { anchors, options, sure } = song.all[genre];
-    Object.assign(song, { genre, sure, heard: true, auto: { anchors, options, choice: 0 } });
+    Object.assign(song, { genre, sure, heard: true, speed: song.insist ? song.speed : 0, auto: { anchors, options, choice: 0 } });
   }
   function learn(found, byMic) {
     song.insist = false;
@@ -399,7 +400,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
           const best = heard.found.all[heard.found.genre];
           if (best && (mode === 'ready' || ended || end - since > 55 || best.sure.uno >= GENRES[heard.found.genre].sure.uno)) improve(heard.found);
         }
-          if (heard.tail && samples.length && mode === 'ready' && song.heard) {
+          if (heard.tail && samples.length && mode === 'ready' && song.heard && !song.speed) {
           const t = heard.tail.t + end - input + median(samples);
           if (t > song.anchors.at(-1).t) song.anchors = extend(song.anchors, { ...heard.tail, t });
         }
@@ -477,7 +478,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     const { options, anchors } = song.auto;
     song.auto.choice = (song.auto.choice + 1) % options.length;
     engine.unlock();
-    update({ anchors: rotate(anchors, options[song.auto.choice]) });
+    update({ anchors: rotate(anchors, options[song.auto.choice]), speed: 0 });
     toast(song.auto.choice ? `Opción ${song.auto.choice + 1} de ${options.length}` : 'De vuelta a la primera');
   };
   document.querySelectorAll('[data-nudge]').forEach((b) => {
@@ -511,10 +512,18 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     // Con ritmo automático la persona prefirió empezar de cero.
     const base = song.heard ? [] : song.anchors;
     song.heard = false;
-    update({ anchors: addAnchor(base, fit) });
+    update({ anchors: addAnchor(base, fit), speed: 0 });
     review();
   });
   $('v-tap').addEventListener('click', () => engine.unlock()); // Android solo libera el sonido al soltar
+
+  const now = () => player?.getCurrentTime?.() ?? 0;
+  // Un ajuste con botones es a propósito: la app no lo deshace.
+  const keep = (changes) => {
+    clearTimeout(reviewing);
+    engine.unlock();
+    update({ insist: true, ...changes });
+  };
 
   const here = (e) => {
     if (clock && playing()) return clock.at(e.timeStamp);
@@ -523,11 +532,27 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   };
   $('v-one').addEventListener('pointerdown', (e) => {
     const t = here(e);
-    if (!Number.isNaN(t)) { update({ anchors: markOne(song.anchors, t) }); review(); }
+    if (!Number.isNaN(t)) { update({ anchors: markOne(song.anchors, t, song.heard) }); review(); }
   });
   document.querySelectorAll('[data-shift]').forEach((b) => {
-    b.onclick = () => { update({ anchors: shift(song.anchors, player?.getCurrentTime?.() ?? 0, +b.dataset.shift) }); review(); };
+    b.onclick = () => {
+      // Si la app encontró el ritmo, se corre toda la canción; si se marcó a mano, desde aquí.
+      const from = song.heard ? -Infinity : now();
+      keep({ anchors: shift(song.anchors, from, +b.dataset.shift) });
+      toast(+b.dataset.shift > 0 ? 'La campana se corrió un tiempo: +1' : 'La campana se corrió un tiempo: −1');
+    };
   });
+  document.querySelectorAll('[data-speed]').forEach((b) => {
+    b.onclick = () => {
+      const bpm = +b.dataset.speed;
+      keep({ anchors: speedUp(song.anchors, now(), bpm), speed: (song.speed ?? 0) + bpm });
+      toast(`Campana ${bpm > 0 ? 'más rápida' : 'más lenta'}: ${$('v-speed').textContent}`);
+    };
+  });
+  $('v-speed-back').onclick = () => {
+    keep({ anchors: speedUp(song.anchors, now(), -song.speed), speed: 0 });
+    toast('Volví a la velocidad de antes');
+  };
   document.querySelectorAll('[name=v-clave]').forEach((i) => { i.onchange = () => { engine.unlock(); update({ clave: i.value }); }; });
   document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.onchange = () => {
     if (dance()) prefs.paso = i.value === 'paso';
@@ -544,8 +569,8 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
       render();
       return;
     }
-    use(i.value);
     song.insist = false;
+    use(i.value);
     engine.unlock();
     update({ anchors: song.auto.anchors });
   }; });

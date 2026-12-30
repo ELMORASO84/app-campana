@@ -162,10 +162,17 @@
           <button id="v-other" class="big soft" type="button">¿Suena corrida? Probar otra</button>
         </div>
         <button id="v-one" class="big" type="button">El 1 es ¡ahora!</button>
+        <p class="fine">¿El 1 cae en otro tiempo? Corre la campana un tiempo</p>
         <div class="pair">
           <button type="button" data-shift="1">Va atrasado: +1</button>
           <button type="button" data-shift="-1">Va adelantado: −1</button>
         </div>
+        <p class="fine">¿La campana va más lenta o más rápida que la canción? Velocidad: <strong id="v-speed"></strong></p>
+        <div class="pair">
+          <button type="button" data-speed="-1">Más lenta</button>
+          <button type="button" data-speed="1">Más rápida</button>
+        </div>
+        <button id="v-speed-back" class="link" type="button" hidden>Volver a la velocidad de antes</button>
         <fieldset class="seg wide">
           <legend>Clave: prueba las dos y quédate con la que no pelea con la canción. La campana cambia con ella</legend>
           <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
