@@ -1,9 +1,9 @@
 // La app oye canciones hechas por ella misma, de las que se sabe dónde cae cada 1.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATE, SURE, analyze, createReducer, rotate } from '../js/listen.js';
+import { RATE, SURE, analyze, analyzeAll, createReducer, rotate } from '../js/listen.js';
 import { beatAt, extend, thin } from '../js/grid.js';
-import { noise, song } from './cancion.mjs';
+import { dance, noise, song } from './cancion.mjs';
 
 // Milisegundos entre cada 1 verdadero y el 1 que marcó la app.
 const errors = (anchors, ones) => ones.map((t) => {
@@ -61,4 +61,22 @@ test('sigue la velocidad del momento sin mover el 1', () => {
   assert.equal(more.length, 3);
   assert.ok(Math.abs(beatAt(more, 5.32)) < 0.01 && Math.abs(beatAt(more, 5.32 + 0.335) - 1) < 0.01);
   assert.equal(extend(anchors, { t: 5.32, T: 0.4, beat: 0 }), anchors);
+});
+
+test('en una canción guardada reconoce si es salsa, bachata o merengue', () => {
+  const cases = { salsa: song({ index: 1, bpm: 180 }), bachata: dance('bachata', { bpm: 126 }), merengue: dance('merengue', { bpm: 150 }) };
+  for (const [name, { signal, ones }] of Object.entries(cases)) {
+    const { genre, all } = analyzeAll(signal);
+    assert.equal(genre, name);
+    const turn = name === 'salsa' ? 8 : 4;
+    for (const t of ones) assert.ok(Math.abs(((beatAt(all[name].anchors, t) + turn / 2) % turn) - turn / 2) < 0.15, `${name} ${t}`);
+    // Lo primero para probar, si se confundió, es cambiar el 1 por el 5.
+    if (name !== 'salsa') assert.deepEqual(all[name].options.slice(0, 2), [0, 8]);
+  }
+});
+
+test('si duda propone algo en vez de rendirse, pero no con el silencio', () => {
+  const odd = analyzeAll(song({ only: ['congas'] }).signal);
+  assert.ok(odd && odd.all[odd.genre].anchors.length > 5);
+  assert.equal(analyzeAll(new Float32Array(RATE * 20)), null);
 });

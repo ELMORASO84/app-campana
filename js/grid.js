@@ -83,19 +83,19 @@ export function videoId(text) {
 const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
 // Las marcas viajan dentro del enlace compartido.
-export function encodeSong({ id, anchors, marks, clave, heard }) {
-  const data = [id, clave, anchors.map((a) => [round(a.t, 3), round(a.T, 5), a.beat]), marks.map((m) => [round(m.t, 2), +m.coro]), +!!heard];
+export function encodeSong({ id, anchors, marks, clave, heard, genre = 'salsa' }) {
+  const data = [id, clave, anchors.map((a) => [round(a.t, 3), round(a.T, 5), a.beat]), marks.map((m) => [round(m.t, 2), +m.coro]), +!!heard, genre];
   return btoa(JSON.stringify(data)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
 export function decodeSong(text) {
   try {
-    const [id, clave, anchors, marks, heard] = JSON.parse(atob(text.replaceAll('-', '+').replaceAll('_', '/')));
+    const [id, clave, anchors, marks, heard, genre = 'salsa'] = JSON.parse(atob(text.replaceAll('-', '+').replaceAll('_', '/')));
     const nums = [...anchors.flat(), ...marks.flat()];
     if (!/^[\w-]{11}$/.test(id) || !['2-3', '3-2', ''].includes(clave) || !nums.every(Number.isFinite)
-      || !anchors.length || anchors.some((a) => !(a[1] > 0.1 && a[1] < 2))) return null;
+      || !['salsa', 'bachata', 'merengue'].includes(genre) || !anchors.length || anchors.some((a) => !(a[1] > 0.1 && a[1] < 2))) return null;
     return {
-      id, clave, heard: heard === 1,
+      id, clave, heard: heard === 1, genre,
       anchors: anchors.map(([t, T, beat]) => ({ t, T, beat })),
       marks: marks.map(([t, coro]) => ({ t, coro: !!coro })),
     };

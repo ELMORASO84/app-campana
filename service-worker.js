@@ -1,5 +1,5 @@
 // La versión la cambia tools/version.mjs: al cambiar este archivo, el navegador instala la nueva.
-const VERSION = '1.9.0';
+const VERSION = '1.10.0';
 const CACHE = `campana-${VERSION}`;
 const FILES = [
   './',

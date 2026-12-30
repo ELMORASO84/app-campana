@@ -1,5 +1,5 @@
 // Oído del modo escucha: guarda los últimos segundos, sin el sonido de la propia app, y los analiza.
-import { RATE, analyze } from './listen.js';
+import { RATE, analyze, analyzeAll } from './listen.js';
 import { cancelEcho } from './echo.js';
 
 const WINDOW = 16 * RATE; // lo que se analiza
@@ -44,7 +44,7 @@ export function createSongEar() {
   let recent = new Float32Array(0);
   const parts = [];
   return {
-    push(newMic, newOwn, whole) {
+    push(newMic, newOwn, whole, genre) {
       mic = last(join(mic, newMic), BLOCK);
       own = last(join(own, newOwn), BLOCK);
       const echo = cancelEcho(mic, own, MAX_DELAY);
@@ -56,17 +56,18 @@ export function createSongEar() {
       let found = null, tail = null;
       if (!whole) {
         // Entre un análisis completo y otro, solo la velocidad del momento.
-        tail = alone ? null : analyze(recent)?.tail ?? null;
+        tail = alone ? null : analyze(recent, genre)?.tail ?? null;
         if (tail) tail.t -= recent.length / RATE;
       } else {
         const all = new Float32Array(parts.reduce((n, a) => n + a.length, 0));
         let p = 0;
         for (const a of parts) { all.set(a, p); p += a.length; }
-        found = analyze(all);
+        found = analyzeAll(all);
         const end = all.length / RATE;
-        if (found) {
+        for (const one of Object.values(found?.all ?? {})) {
+          if (!one) continue;
           // Se termina con la velocidad más reciente, para adivinar mejor lo que viene.
-          found.anchors = [...found.anchors.filter((a) => a.t < found.tail.t - 4 * a.T), found.tail]
+          one.anchors = [...one.anchors.filter((a) => a.t < one.tail.t - 4 * a.T), one.tail]
             .map((a) => ({ ...a, t: a.t - end })); // contados desde el final de lo oído
         }
       }
