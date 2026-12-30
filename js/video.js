@@ -1,6 +1,7 @@
 // Canción de la persona (archivo o YouTube) con la campana encima.
 // Un archivo se analiza directo. El navegador no entrega el audio de un video de YouTube, así que
 // la app lo oye una vez por el micrófono y guarda el ritmo; marcar el paso a mano queda de respaldo.
+import { voiceAt } from './engine.js';
 import { eventsAt, lane } from './patterns.js';
 import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, fitTaps, inChorus, markOne, nextStep, shift, thin, videoId } from './grid.js';
 import { analyzeFile, analyzeInBackground, openMicrophone } from './ear.js';
@@ -124,6 +125,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     document.querySelectorAll('[name=v-clave]').forEach((i) => { i.checked = i.value === song.clave; });
     document.querySelectorAll('[name=v-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
     $('v-coros').hidden = prefs.parte !== 'coro';
+    $('v-voice').checked = !!prefs.voz;
     $('v-bell').checked = prefs.videoBell !== false;
     if (!marking) $('v-bpm').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
     const coros = song.marks.filter((m) => m.coro).length;
@@ -148,7 +150,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     if (engine.ctx?.state !== 'running') return;
     const late = lag();
     const v = clock.at(performance.now());
-    const horizon = v + (0.18 + Math.max(0, late)) * clock.rate;
+    const horizon = v + (0.22 + Math.max(0, late)) * clock.rate;
     cursor = Math.max(cursor, v);
     for (let guard = 0; guard < 32; guard++) {
       const { time, step } = nextStep(song.anchors, cursor);
@@ -160,7 +162,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
       if (song.clave) channels.push('clave');
       const when = engine.now + (time - v) / clock.rate - late;
       if (when < engine.now) continue;
-      for (const e of eventsAt(0, step, channels, { nivel: prefs.nivel, clave: song.clave || '2-3' })) engine.playAt(e, when);
+      for (const e of [...eventsAt(0, step, channels, { nivel: prefs.nivel, clave: song.clave || '2-3' }), ...(prefs.voz ? voiceAt(step) : [])]) engine.playAt(e, when);
     }
   }
 
@@ -454,6 +456,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.onchange = () => { setNivel(i.value); engine.unlock(); update({}); }; });
   document.querySelectorAll('[name=v-rate]').forEach((i) => { i.onchange = () => player?.setPlaybackRate?.(+i.value); });
   document.querySelectorAll('[name=v-parte]').forEach((i) => { i.onchange = () => { prefs.parte = i.value; engine.unlock(); update({}); }; });
+  $('v-voice').onchange = (e) => { prefs.voz = e.target.checked; engine.unlock(); update({}); };
   $('v-bell').onchange = (e) => { prefs.videoBell = e.target.checked; engine.unlock(); update({}); };
   for (const [id, coro] of [['v-coro', true], ['v-verso', false]]) {
     $(id).addEventListener('pointerdown', (e) => {

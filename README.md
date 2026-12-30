@@ -44,3 +44,5 @@ Las fuentes Bowlby One y Figtree usan la licencia SIL Open Font License (ver `fo
 
 - Un archivo del celular se analiza directo. El navegador no entrega el sonido de un video de YouTube, así que se oye una vez por el micrófono, con parlante. Nada sale del celular.
 - `test/listen.test.mjs` mide los aciertos con canciones hechas por la app. No se ha medido con grabaciones comerciales: ahí puede fallar más, sobre todo el lado de la clave.
+
+La voz de `audio/` se generó con SVOX Pico (español), y se recortó para que la vocal caiga a los 0,12 s.

@@ -1,10 +1,15 @@
 import { STEPS } from './patterns.js';
 import { BASE_NOTE, SOUND_NAMES, renderSound } from './synth.js';
 
-const LOOKAHEAD = 0.12; // segundos programados por adelantado
+const LOOKAHEAD = 0.16; // segundos programados por adelantado
 const TICK = 25; // ms entre revisiones
 
-const LEVELS = { clave: 0.6, campana: 0.75, congas: 0.6, cascara: 0.32, bongo: 0.4, bajo: 0.75, pulso: 0.35, piano: 0.24, melodia: 0.3 };
+const LEVELS = { clave: 0.6, campana: 0.75, congas: 0.6, cascara: 0.32, bongo: 0.4, bajo: 0.75, pulso: 0.35, piano: 0.24, melodia: 0.3, voz: 0.95 };
+
+// Voz grabada. La vocal, que es lo que se siente como el golpe, llega a los 0,12 s del archivo.
+const VOICES = ['uno', 'cinco'];
+const VOICE_LEAD = 0.12;
+export const voiceAt = (step) => (step % 8 === 0 ? [{ sound: VOICES[step / 8], channel: 'voz', gain: 1 }] : []);
 
 // Reloj y mezcla. Quien lo usa entrega `source(cycle, step)` con los eventos de cada corchea.
 export class Engine {
@@ -13,7 +18,7 @@ export class Engine {
   offset = 0; // ajuste de retraso medido por el usuario, en segundos
   log = []; // pasos programados: { cycle, step, time }
 
-  #ctx; #buffers = {}; #channels = {}; #hits; #timer; #next; #cycle; #step; #source; #onStep; #seen; #frame; #live = new Set();
+  #ctx; #voices; #buffers = {}; #channels = {}; #hits; #timer; #next; #cycle; #step; #source; #onStep; #seen; #frame; #live = new Set();
 
   async unlock() {
     if (!this.#ctx) {
@@ -45,6 +50,13 @@ export class Engine {
         buffer.copyToChannel(data, 0);
         this.#buffers[name] = buffer;
       }
+      this.#voices = Promise.race([
+        new Promise((done) => setTimeout(done, 600)), // no hacer esperar si la red está lenta
+        Promise.all(VOICES.map(async (name) => {
+          const data = await (await fetch(new URL(`../audio/${name}.wav`, import.meta.url))).arrayBuffer();
+          this.#buffers[name] = await ctx.decodeAudioData(data);
+        })).catch((error) => console.error(error)),
+      ]);
     }
     if (this.#ctx.state !== 'running') await this.#ctx.resume();
   }
@@ -58,13 +70,17 @@ export class Engine {
   }
 
   #play(sound, gain, time, target, note) {
+    if (!this.#buffers[sound]) return; // la voz todavía no carga
     const src = this.#ctx.createBufferSource();
     src.buffer = this.#buffers[sound];
     if (note !== undefined) src.playbackRate.value = 2 ** ((note - BASE_NOTE[sound]) / 12);
     const amp = this.#ctx.createGain();
     amp.gain.value = gain;
     src.connect(amp).connect(target);
-    src.start(time);
+    if (VOICES.includes(sound)) {
+      const begin = time - VOICE_LEAD;
+      src.start(Math.max(begin, this.now), Math.max(0, this.now - begin));
+    } else src.start(time);
     this.#live.add(src);
     src.onended = () => this.#live.delete(src);
   }
@@ -121,6 +137,7 @@ export class Engine {
     this.stop();
     const turn = (this.turn = {});
     await this.unlock();
+    await this.#voices;
     if (this.turn !== turn) return; // se detuvo o reinició mientras el audio despertaba
     this.#source = source;
     this.#onStep = onStep;

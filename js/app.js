@@ -399,6 +399,8 @@ function openGame(next) {
   document.querySelectorAll('[name=g-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
   $('g-guide-row').hidden = game.type !== 'perform';
   $('g-guide').checked = kind === 'song';
+  $('g-voice-row').hidden = kind !== 'song';
+  $('g-voice').checked = !!prefs.voz;
   document.querySelectorAll('[name=g-nivel]').forEach((i) => { i.checked = i.value === prefs.nivel; });
   prepareGame();
   setBpm(kind === 'song' ? game.song.bpm : game.lesson.bpm ?? 90);
@@ -410,7 +412,7 @@ function startGame() {
     engine.setMix({});
     if (game.type === 'perform') {
       const piece = game.kind === 'song'
-        ? { nivel: prefs.nivel, sections: songSections(prefs.parte), source: (c, s, section) => songEvents(game.song, c, s, section, {}) }
+        ? { nivel: prefs.nivel, sections: songSections(prefs.parte), source: (c, s, section) => songEvents(game.song, c, s, section, {}), voice: () => prefs.voz }
         : game.lesson.piece;
       activity = perform({ engine, ui, piece, guide: $('g-guide').checked, finish });
     } else activity = createActivity(game.lesson, { engine, ui });
@@ -465,6 +467,7 @@ $('calibrate').onclick = () => run(() => {
 const video = createVideo({ $, engine, prefs: new Proxy(prefs, { set(t, k, v) { t[k] = v; save(); return true; } }), toast, setNivel: (v) => setNivel(v) });
 
 const TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>';
+$('g-voice').onchange = (e) => { prefs.voz = e.target.checked; save(); };
 function removeSong(id) {
   const back = video.remove(id);
   if (!back) return;

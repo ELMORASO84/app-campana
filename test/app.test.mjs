@@ -170,3 +170,15 @@ test('la canción se puede tocar entera o solo en el coro', async () => {
   assert.deepEqual(parts('toda'), [false, true, true, true, true]);
   assert.deepEqual(parts('coro'), [false, false, true, false, true]);
 });
+
+test('la voz dice uno en el 1 y cinco en el 5, con la vocal a los 0,12 s', async () => {
+  const { voiceAt } = await import('../js/engine.js');
+  const said = Array.from({ length: 16 }, (_, s) => voiceAt(s)[0]?.sound ?? null);
+  assert.deepEqual(said.flatMap((v, s) => (v ? [[s, v]] : [])), [[0, 'uno'], [8, 'cinco']]);
+  for (const name of ['uno', 'cinco']) {
+    const wav = readFileSync(new URL(`../audio/${name}.wav`, import.meta.url));
+    const rate = wav.readUInt32LE(24), samples = new Int16Array(wav.buffer.slice(wav.byteOffset + 44, wav.byteOffset + wav.length));
+    const loud = (from, to) => Math.sqrt(samples.slice(from * rate, to * rate).reduce((s, x) => s + x * x, 0) / ((to - from) * rate)) / 32768;
+    assert.ok(loud(0.13, 0.17) > 0.3 && loud(0, 0.11) < 0.15, `${name} ${loud(0.13, 0.17)} ${loud(0, 0.11)}`);
+  }
+});

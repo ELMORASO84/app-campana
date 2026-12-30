@@ -1,4 +1,5 @@
 import { lane } from './patterns.js';
+import { voiceAt } from './engine.js';
 import { judgeEntry, judgePattern } from './judge.js';
 
 const ms = (s) => Math.round(Math.abs(s) * 1000);
@@ -59,6 +60,7 @@ export function perform({ engine, ui, piece, guide, finish }) {
         // Cuatro clics de aviso antes de cada entrada.
         if (next?.play && !section.play && i === section.cycles - 1 && step >= 8 && step % 2 === 0) add('pulso', 'pulso', 1);
         if (guide && section.play && marks[step]) add(marks[step] === 'B' ? 'boca' : 'cuerpo', 'campana', marks[step] === 'B' ? 1 : 0.75);
+        if (piece.voice?.()) events.push(...voiceAt(step));
         return events;
       },
       onStep({ cycle, step }) {

@@ -1,5 +1,5 @@
 // La versión la cambia tools/version.mjs: al cambiar este archivo, el navegador instala la nueva.
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const CACHE = `campana-${VERSION}`;
 const FILES = [
   './',
@@ -26,6 +26,8 @@ const FILES = [
   'js/video.js',
   'fonts/bowlby-one.woff2',
   'fonts/figtree.woff2',
+  'audio/uno.wav',
+  'audio/cinco.wav',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
