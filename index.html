@@ -105,6 +105,17 @@
           <p id="v-sure"></p>
           <button id="v-other" class="big soft" type="button">¿Suena corrida? Probar otra</button>
         </div>
+        <button id="v-one" class="big" type="button">El 1 es ¡ahora!</button>
+        <div class="pair">
+          <button type="button" data-shift="1">Va atrasado: +1</button>
+          <button type="button" data-shift="-1">Va adelantado: −1</button>
+        </div>
+        <fieldset class="seg wide">
+          <legend>Clave: prueba las dos y quédate con la que no pelea con la canción. La campana cambia con ella</legend>
+          <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
+          <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
+          <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
+        </fieldset>
         <fieldset class="seg wide">
           <legend>¿Qué vas a tocar?</legend>
           <label><input type="radio" name="v-nivel" value="boca"><span>Solo boca</span></label>
@@ -131,25 +142,13 @@
             <button type="button" data-nudge="0.03">Tarde: adelantarla un poquito</button>
             <button type="button" data-nudge="-0.03">Temprano: atrasarla un poquito</button>
           </div>
-          <p class="fine">El 1 está en otro lugar:</p>
-          <button id="v-one" class="big soft" type="button">El 1 es ¡ahora!</button>
-          <div class="pair">
-            <button type="button" data-shift="1">Va atrasado: +1</button>
-            <button type="button" data-shift="-1">Va adelantado: −1</button>
-          </div>
-          <fieldset class="seg wide">
-            <legend>Oír la clave encima (la campana cambia con ella)</legend>
-            <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
-            <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
-            <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
-          </fieldset>
-          <div class="pair">
-            <button id="v-relisten" type="button">Escuchar otra vez</button>
-            <button id="v-again" type="button">Marcar el paso yo</button>
-          </div>
-          <p class="fine">Velocidad encontrada: <strong id="v-bpm"></strong></p>
+          <button id="v-relisten" class="big soft" type="button">Escuchar la canción otra vez</button>
         </details>
-        <button id="v-share" class="big soft" type="button">Compartir esta canción con el ritmo listo</button>
+        <div class="pair">
+          <button id="v-again" type="button">Se corrió: marcar el paso otra vez</button>
+          <button id="v-share" type="button">Compartir con mis marcas</button>
+        </div>
+        <p class="fine">Velocidad marcada: <strong id="v-bpm"></strong></p>
       </div>
       <fieldset class="seg wide">
         <legend>Velocidad de la canción</legend>

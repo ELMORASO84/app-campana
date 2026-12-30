@@ -110,7 +110,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
         : 'Encontré el ritmo y el 1. Si aun así la campana se siente corrida, prueba otra.';
       if (song.until) {
         const s = Math.round(song.until);
-        $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, escúchala completa en «Ajustar».`;
+        $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, ábrela en «Ajustar» y escúchala completa.`;
       }
     }
     const bell = lane('campana', { nivel: prefs.nivel, clave: song.clave || '2-3' });
