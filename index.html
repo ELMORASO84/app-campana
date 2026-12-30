@@ -45,6 +45,11 @@
         <label><input type="radio" name="g-nivel" value="completa"><span>Patrón actual</span></label>
         <label><input type="radio" name="g-nivel" value="antigua"><span>Forma antigua</span></label>
       </fieldset>
+      <fieldset id="g-parte" class="seg wide">
+        <legend>¿Cuándo tocas la campana?</legend>
+        <label><input type="radio" name="g-parte" value="toda"><span>Toda la canción</span></label>
+        <label><input type="radio" name="g-parte" value="coro"><span>Solo en el coro</span></label>
+      </fieldset>
       <label id="g-guide-row" class="switch">
         <input id="g-guide" type="checkbox">
         <span><strong>Que la app toque conmigo</strong><br>Suena la campana para que la sigas</span>
@@ -94,11 +99,18 @@
           <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
           <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
         </fieldset>
+        <fieldset class="seg wide">
+          <legend>¿Cuándo tocas la campana?</legend>
+          <label><input type="radio" name="v-parte" value="toda"><span>Toda la canción</span></label>
+          <label><input type="radio" name="v-parte" value="coro"><span>Solo en el coro</span></label>
+        </fieldset>
+        <div id="v-coros">
         <div class="pair">
           <button id="v-coro" type="button">Aquí empieza el coro</button>
           <button id="v-verso" type="button">Aquí vuelve el verso</button>
         </div>
         <p class="fine"><span id="v-marks"></span> <button id="v-clear" class="link" type="button">Borrar marcas</button></p>
+        </div>
         <label class="switch"><input id="v-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú</span></label>
         <div class="pair">
           <button id="v-again" type="button">Se corrió: marcar el paso otra vez</button>
@@ -245,7 +257,7 @@
           <li>Dale ▶ y marca el paso con el botón grande. Así la app aprende la velocidad.</li>
           <li>Revisa que el 1 caiga donde vuelve a empezar la frase. Si no, toca «El 1 es ¡ahora!».</li>
           <li>Prueba la clave 2-3 y la 3-2. La correcta se siente encajada; la otra choca con el piano y los coros.</li>
-          <li>Marca dónde empieza el coro y la app te avisará cuándo entrar.</li>
+          <li>Elige si tocas toda la canción o solo en el coro. Para el coro, marca dónde empieza y la app te avisará cuándo entrar.</li>
         </ol>
         <p>La app no puede escuchar el video, por eso necesita que le marques el paso. En una grabación la banda puede acelerar un poco: si la campana se corre, marca otra vez en ese punto.</p>
       </details>

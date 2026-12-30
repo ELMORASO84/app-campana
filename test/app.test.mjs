@@ -163,3 +163,10 @@ test('el dibujo separa la entrada de la vuelta', async () => {
   assert.deepEqual(show('completa', '3-2'), ['BccBccBcB', 'ccB', 'ccB', 'ccB', 'cB']);
   assert.deepEqual(show('antigua', '2-3'), ['B', 'ccB', 'ccB', 'ccB', 'ccB']);
 });
+
+test('la canción se puede tocar entera o solo en el coro', async () => {
+  const { songSections } = await import('../js/songs.js');
+  const parts = (p) => songSections(p).map((s) => !!s.play);
+  assert.deepEqual(parts('toda'), [false, true, true, true, true]);
+  assert.deepEqual(parts('coro'), [false, false, true, false, true]);
+});

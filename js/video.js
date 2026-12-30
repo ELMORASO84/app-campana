@@ -51,6 +51,8 @@ export function createVideo({ $, engine, prefs, toast }) {
     if (song?.anchors.length) songs[song.id] = song;
     try { localStorage.setItem(STORE, JSON.stringify(songs)); } catch { /* modo privado */ }
   };
+  // Solo descansa en el verso si la persona lo pidió y ya marcó algún coro.
+  const byChorus = () => prefs.parte === 'coro' && song.marks.length > 0;
   const playing = () => player?.getPlayerState?.() === 1;
 
   function render() {
@@ -69,6 +71,8 @@ export function createVideo({ $, engine, prefs, toast }) {
     // Los 8 tiempos solo hacen falta para comparar con la clave o tocar solo boca.
     $('v-timeline').hidden = marking || (prefs.nivel !== 'boca' && !song.clave);
     document.querySelectorAll('[name=v-clave]').forEach((i) => { i.checked = i.value === song.clave; });
+    document.querySelectorAll('[name=v-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
+    $('v-coros').hidden = prefs.parte !== 'coro';
     $('v-bell').checked = prefs.videoBell !== false;
     if (ready) $('v-bpm').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
     const coros = song.marks.filter((m) => m.coro).length;
@@ -98,7 +102,7 @@ export function createVideo({ $, engine, prefs, toast }) {
       if (time > horizon) break;
       cursor = time;
       const channels = [];
-      const rest = song.marks.length > 0 && !inChorus(song.marks, time + 0.05);
+      const rest = byChorus() && !inChorus(song.marks, time + 0.05);
       if (prefs.videoBell !== false && !rest) channels.push('campana');
       if (song.clave) channels.push('clave');
       const when = engine.now + (time - v) / clock.rate - lag;
@@ -112,14 +116,14 @@ export function createVideo({ $, engine, prefs, toast }) {
     if (marking || !song?.anchors.length || !playing()) return;
     const v = clock.at(performance.now());
     if (!Number.isFinite(v)) return;
-    const has = song.marks.length > 0;
+    const has = byChorus();
     const on = !has || inChorus(song.marks, v + 0.05);
     const step = Math.floor(beatAt(song.anchors, v) * 2);
     timeline.show(step);
     if (on) phrase.show(step);
     else phrase.reset();
     const soon = !on && inChorus(song.marks, v + 8 * song.anchors[0].T);
-    const text = !has ? 'Toca encima con tu campana' : on ? 'Coro: ¡toca!' : soon ? 'Prepárate: ya viene el coro' : 'Verso: solo escucha';
+    const text = !has ? (prefs.parte === 'coro' ? 'Marca dónde empieza el coro' : '¡Toca toda la canción!') : on ? 'Coro: ¡toca!' : soon ? 'Prepárate: ya viene el coro' : 'Verso: todavía no toques';
     if ($('v-status').textContent !== text) $('v-status').textContent = text;
     $('v-status').classList.toggle('cue', has && (on || soon));
   }
@@ -213,6 +217,7 @@ export function createVideo({ $, engine, prefs, toast }) {
   $('v-again').onclick = () => { marking = true; taps = []; engine.silence(); $('v-status').textContent = 'Marca el pulso otra vez'; $('v-status').classList.remove('cue'); render(); };
   document.querySelectorAll('[name=v-clave]').forEach((i) => { i.onchange = () => { engine.unlock(); update({ clave: i.value }); }; });
   document.querySelectorAll('[name=v-rate]').forEach((i) => { i.onchange = () => player?.setPlaybackRate?.(+i.value); });
+  document.querySelectorAll('[name=v-parte]').forEach((i) => { i.onchange = () => { prefs.parte = i.value; engine.unlock(); update({}); }; });
   $('v-bell').onchange = (e) => { prefs.videoBell = e.target.checked; engine.unlock(); update({}); };
   for (const [id, coro] of [['v-coro', true], ['v-verso', false]]) {
     $(id).addEventListener('pointerdown', (e) => {

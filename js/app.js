@@ -1,7 +1,7 @@
 import { Engine } from './engine.js';
 import { eventsAt, lane } from './patterns.js';
 import { LESSONS, MODULES, ORDER, PASS, createActivity, moduleGrade, pendingBefore } from './lessons.js';
-import { SONGS, SONG_SECTIONS, songEvents } from './songs.js';
+import { SONGS, songEvents, songSections } from './songs.js';
 import { median, nearest } from './judge.js';
 import { perform } from './perform.js';
 import { createPhrase } from './phrase.js';
@@ -41,7 +41,7 @@ const write = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* modo privado */ }
 };
 const prefs = load(PREFS, {
-  bpm: 70, clave: '2-3', nivel: 'boca', auto: false, offset: 0,
+  bpm: 70, clave: '2-3', nivel: 'boca', parte: 'toda', auto: false, offset: 0,
   mute: { clave: true, congas: true, cascara: true, bajo: true }, solo: {},
 });
 const scores = load(SCORES, {});
@@ -151,7 +151,7 @@ function setRunning(on) {
   $('play').setAttribute('aria-label', on ? 'Parar' : 'Tocar');
   $('g-start').textContent = on ? 'Parar' : 'Empezar';
   $('jugar').classList.toggle('sonando', on);
-  document.querySelectorAll('[name=g-nivel], #g-guide').forEach((node) => { node.disabled = on; });
+  document.querySelectorAll('[name=g-nivel], [name=g-parte], #g-guide').forEach((node) => { node.disabled = on; });
   const mine = ++session;
   wakeLock?.release().catch(() => {});
   wakeLock = null;
@@ -380,16 +380,19 @@ function prepareGame() {
   } else status(game.type === 'echo' ? 'Toca «Empezar» y escucha' : 'Toca ▶ para empezar');
 }
 
+const songText = () => (prefs.parte === 'coro'
+  ? 'En el verso la campana descansa. Cuatro clics te avisan y entras en el coro.'
+  : 'Suena una introducción corta. Cuatro clics te avisan y tocas hasta el final.');
+
 function openGame(next) {
   game = next;
   const { kind } = game;
   $('g-title').textContent = kind === 'song' ? game.song.name : game.lesson.title;
-  $('g-text').textContent = kind === 'song'
-    ? 'Escucha en el verso y toca en el coro. Cuatro clics te avisan antes de entrar.'
-    : game.lesson.text;
+  $('g-text').textContent = kind === 'song' ? songText() : game.lesson.text;
   $('back').textContent = kind === 'song' ? 'Canciones' : `Módulo ${moduleOf(game.id) + 1}`;
   $('back').href = kind === 'song' ? '#canciones' : `#aprender/modulo-${moduleOf(game.id) + 1}`;
-  $('g-nivel').hidden = kind !== 'song';
+  $('g-nivel').hidden = $('g-parte').hidden = kind !== 'song';
+  document.querySelectorAll('[name=g-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
   $('g-guide-row').hidden = game.type !== 'perform';
   $('g-guide').checked = kind === 'song';
   document.querySelectorAll('[name=g-nivel]').forEach((i) => { i.checked = i.value === prefs.nivel; });
@@ -403,7 +406,7 @@ function startGame() {
     engine.setMix({});
     if (game.type === 'perform') {
       const piece = game.kind === 'song'
-        ? { nivel: prefs.nivel, sections: SONG_SECTIONS, source: (c, s, section) => songEvents(game.song, c, s, section, {}) }
+        ? { nivel: prefs.nivel, sections: songSections(prefs.parte), source: (c, s, section) => songEvents(game.song, c, s, section, {}) }
         : game.lesson.piece;
       activity = perform({ engine, ui, piece, guide: $('g-guide').checked, finish });
     } else activity = createActivity(game.lesson, { engine, ui });
@@ -418,6 +421,10 @@ $('g-start').onclick = () => {
 };
 document.querySelectorAll('[name=g-nivel]').forEach((input) => {
   input.onchange = () => { setNivel(input.value); prepareGame(); };
+});
+
+document.querySelectorAll('[name=g-parte]').forEach((input) => {
+  input.onchange = () => { prefs.parte = input.value; save(); $('g-text').textContent = songText(); prepareGame(); };
 });
 
 // Diez toques sobre un clic constante para medir cuánto tarda el sonido en este equipo.
