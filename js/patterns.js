@@ -21,6 +21,9 @@ export const PATTERNS = {
     boca: grid('B...B... | B...B...'),
     completa: { '2-3': campana23, '3-2': flip(campana23) },
     antigua: grid('B.ccB.cc | B.ccB.cc'), // igual en los dos compases
+    // Marcación sencilla del paso, no un toque tradicional.
+    bachata: grid('B.c.c.c. | B.c.c.c.'),
+    merengue: grid('B.c.B.c. | B.c.B.c.'),
   },
   // s = quemado (slap), o = tono abierto, h = palma y dedos
   congas: grid('hhshhhoo | hhshhhoo'),

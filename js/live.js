@@ -4,12 +4,16 @@ import { voiceAt } from './engine.js';
 import { openLive } from './ear.js';
 import { createFollower } from './follow.js';
 import { createPhrase } from './phrase.js';
+import { bellLabel, createTimeline } from './timeline.js';
 
 const FAR = 20; // segundos que se recuerda el último retraso medido
 
 export function createLive({ $, engine, prefs, toast, setNivel }) {
   const phrase = createPhrase($('l-phrase'));
-  const follower = createFollower();
+  const timeline = createTimeline($('l-timeline'));
+  let follower = createFollower();
+  const genre = () => prefs.genero ?? 'salsa';
+  const level = () => (genre() === 'salsa' ? prefs.nivel : genre()); // qué toca la campana
   let input = null, token = null, frame, wake = null, hush = 0;
   let delay = null, delayAt = 0, last = 0, clearAt = 0;
 
@@ -30,7 +34,15 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
     $('l-bell').checked = prefs.liveBell !== false;
     $('l-voice').checked = prefs.liveVoice !== false;
     document.querySelectorAll('[name=l-nivel]').forEach((i) => { i.checked = i.value === prefs.nivel; });
-    phrase.draw(input && follower.line && prefs.nivel !== 'boca' ? lane('campana', { nivel: prefs.nivel }) : null);
+    const salsa = genre() === 'salsa';
+    document.querySelectorAll('[name=l-genero]').forEach((i) => { i.checked = i.value === genre(); });
+    $('l-niveles').hidden = !salsa;
+    $('l-five').hidden = $('l-note').hidden = salsa;
+    const marks = lane('campana', { nivel: level() });
+    const on = !!(input && follower.line), words = salsa && prefs.nivel !== 'boca';
+    phrase.draw(on && words ? marks : null);
+    $('l-timeline').hidden = !on || words;
+    timeline.draw([{ name: 'Campana', marks }], bellLabel(marks));
     if (follower.line) $('l-bpm').textContent = `${Math.round(60 / follower.line.T)} BPM`;
   }
 
@@ -55,7 +67,7 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
       last = when;
       const step = ((k % 16) + 16) % 16;
       const events = [
-        ...(prefs.liveBell !== false ? eventsAt(0, step, ['campana'], { nivel: prefs.nivel, clave: '2-3' }) : []),
+        ...(prefs.liveBell !== false ? eventsAt(0, step, ['campana'], { nivel: level(), clave: '2-3' }) : []),
         ...(prefs.liveVoice !== false ? voiceAt(step) : []),
       ];
       for (const e of events) engine.playAt(e, when);
@@ -69,6 +81,7 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
     $('l-count').textContent = Math.floor(beat) + 1;
     $('l-count').parentElement.classList.toggle('strong', Math.floor(beat) % 4 === 0);
     phrase.show(Math.floor(beat * 2));
+    timeline.show(Math.floor(beat * 2));
   }
 
   function onHeard(heard, end) {
@@ -85,7 +98,7 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
       refresh();
       phrase.reset();
       clearAt = end + 6;
-      if (news === 'movido') toast('Me corregí: encontré el 1 en otro lugar');
+      if (news === 'movido') toast('Me corregí: el 1 va aquí. Si no, márcalo otra vez');
     } else if (!was && follower.quiet) refresh();
     if (news === 'encontrado' || news === 'perdido') render();
     if (follower.line) $('l-bpm').textContent = `${Math.round(60 / follower.line.T)} BPM`;
@@ -110,6 +123,7 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
       engine.setMix({});
       await engine.voicesReady;
       const opened = await openLive(engine.ctx, engine.output, {
+        genre: genre(),
         onHeard,
         onTick: schedule,
         onEnd() { stop(); status('El celular apagó el micrófono. Toca «Empezar a escuchar» otra vez.'); },
@@ -123,7 +137,7 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
     } finally {
       $('l-go').disabled = false;
     }
-    follower.reset();
+    follower = createFollower(genre());
     delay = null;
     last = hush = 0;
     status('Escuchando… busco el ritmo y el 1');
@@ -161,6 +175,16 @@ export function createLive({ $, engine, prefs, toast, setNivel }) {
       prefs.nudge = Math.round(((prefs.nudge ?? 0) + +b.dataset.liveNudge) * 1000) / 1000;
       refresh();
       toast(prefs.nudge ? `${Math.abs(prefs.nudge * 1000)} milésimas ${prefs.nudge > 0 ? 'antes' : 'después'}` : 'Sin ajuste');
+    };
+  });
+  $('l-five').onclick = () => { follower.shift(4); refresh(); };
+  document.querySelectorAll('[name=l-genero]').forEach((i) => {
+    i.onchange = async () => {
+      prefs.genero = i.value;
+      const was = !!input;
+      stop();
+      render();
+      if (was) await start();
     };
   });
   $('l-again').onclick = () => { follower.reset(); refresh(); render(); status('Escuchando… busco el ritmo y el 1'); };

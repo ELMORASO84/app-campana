@@ -11,7 +11,7 @@ const join = (a, b) => { const c = new Float32Array(a.length + b.length); c.set(
 
 const loudness = (a) => Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length);
 
-export function createLiveEar() {
+export function createLiveEar(genre = 'salsa') {
   let mic = new Float32Array(0), own = new Float32Array(0), clean = new Float32Array(0), top = 0;
   return {
     // Pedazo nuevo del micrófono y de lo que sonó la app, del mismo largo.
@@ -27,7 +27,7 @@ export function createLiveEar() {
       const alone = echo.delay !== null && level < 0.3 * loudness(newMic) && level < 0.3 * top;
       const quiet = level < 0.0006 || level < top * 0.06 || alone;
       if (!quiet) top = Math.max(level, top * 0.97);
-      const found = quiet ? null : analyze(clean);
+      const found = quiet ? null : analyze(clean, genre);
       const end = clean.length / RATE;
       return {
         level, quiet,

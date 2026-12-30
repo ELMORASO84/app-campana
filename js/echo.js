@@ -70,7 +70,7 @@ export function cancelEcho(mic, own, maxDelay) {
   fft(pr, pi, true);
   let best = 0, sum = 0;
   for (let d = 0; d < maxDelay; d++) { sum += pr[d] ** 2; if (Math.abs(pr[d]) > Math.abs(pr[best])) best = d; }
-  if (Math.abs(pr[best]) < 6 * Math.sqrt(sum / maxDelay)) return { signal: mic, delay: null };
+  if (Math.abs(pr[best]) < 9 * Math.sqrt(sum / maxDelay)) return { signal: mic, delay: null };
   fft(ar, ai, true);
   fft(xr, xi, true);
   const from = Math.max(0, best - 60);

@@ -66,7 +66,7 @@
     </section>
 
     <section id="canciones" class="view" aria-label="Canciones" hidden>
-      <a class="big live-door" href="#canciones/escucha">Modo escucha<small>Pon música: la app la oye, encuentra el 1 y toca contigo</small></a>
+      <a class="big live-door" href="#canciones/escucha">Modo escucha<small>Salsa, bachata o merengue: la app oye la música, encuentra el 1 y toca contigo</small></a>
       <div id="mine" hidden>
         <h2>Mis canciones</h2>
         <div id="my-songs" class="list"></div>
@@ -89,11 +89,18 @@
     <section id="vivo" class="view" aria-label="Modo escucha" hidden>
       <a class="back" href="#canciones">Canciones</a>
       <h2>Modo escucha</h2>
+      <fieldset class="seg wide">
+        <legend>¿Qué ritmo va a sonar?</legend>
+        <label><input type="radio" name="l-genero" value="salsa"><span>Salsa</span></label>
+        <label><input type="radio" name="l-genero" value="bachata"><span>Bachata</span></label>
+        <label><input type="radio" name="l-genero" value="merengue"><span>Merengue</span></label>
+      </fieldset>
       <p id="l-status" class="status" role="status"></p>
       <div class="live-count" hidden><span id="l-count">·</span></div>
       <div id="l-phrase" class="phrase" hidden></div>
+      <div id="l-timeline" class="timeline" role="img" hidden></div>
       <button id="l-go" class="big" type="button">Empezar a escuchar</button>
-      <p class="fine">Pon una salsa en un parlante o en otro equipo. En unos 10 segundos la app encuentra el ritmo y sigue oyendo para corregirse sola. Lo que oye no sale de tu celular.</p>
+      <p class="fine">Pon la música en un parlante o en otro equipo. En unos 10 o 20 segundos la app encuentra el ritmo y sigue oyendo para corregirse sola. Lo que oye no sale de tu celular.</p>
       <p class="fine">Con audífonos también sirve, si la canción suena en un parlante: la campana y la voz van a tus audífonos. Si la canción solo suena en los audífonos, la app no la puede oír.</p>
       <label class="switch"><input id="l-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú o para bailar</span></label>
       <label class="switch"><input id="l-voice" type="checkbox"><span><strong>Voz que dice «uno» y «cinco»</strong><br>Los tiempos fuertes, durante toda la canción</span></label>
@@ -107,10 +114,12 @@
           <button type="button" data-live-nudge="0.03">Suena tarde: adelantarla un poquito</button>
           <button type="button" data-live-nudge="-0.03">Suena temprano: atrasarla un poquito</button>
         </div>
+        <p id="l-note" class="fine">En este ritmo el 1 y el 5 suenan casi igual y la app los puede cambiar. La campana es una marcación sencilla del paso.</p>
+        <button id="l-five" class="big soft" type="button">Cambiar el 1 por el 5</button>
         <button id="l-again" class="big soft" type="button">Buscar el 1 de nuevo</button>
         <p class="fine">Velocidad: <strong id="l-bpm"></strong></p>
       </div>
-      <fieldset class="seg wide">
+      <fieldset id="l-niveles" class="seg wide">
         <legend>¿Qué vas a tocar?</legend>
         <label><input type="radio" name="l-nivel" value="boca"><span>Solo boca</span></label>
         <label><input type="radio" name="l-nivel" value="completa"><span>Patrón actual</span></label>
@@ -328,7 +337,7 @@
       </details>
       <details>
         <summary>Usar el modo escucha</summary>
-        <p>Pon una salsa en un parlante o en otro equipo. En <a href="#canciones/escucha">Modo escucha</a>, toca «Empezar a escuchar»: la app encuentra el ritmo y el 1, y suena la campana y la voz. Sigue oyendo para corregirse sola, y si duda se calla.</p>
+        <p>Pon salsa, bachata o merengue en un parlante o en otro equipo. En <a href="#canciones/escucha">Modo escucha</a>, toca «Empezar a escuchar»: la app encuentra el ritmo y el 1, y suena la campana y la voz. Sigue oyendo para corregirse sola, y si duda se calla.</p>
         <p>Si quieres puedes bloquear el celular. Si en el tuyo se calla al bloquearlo, deja la pantalla prendida: la app no la deja apagarse sola.</p>
       </details>
       <details>

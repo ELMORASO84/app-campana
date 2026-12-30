@@ -7,16 +7,17 @@ import { createLiveEar } from '../js/live-ear.js';
 import { cancelEcho } from '../js/echo.js';
 import { eventsAt } from '../js/patterns.js';
 import { renderSound } from '../js/synth.js';
-import { noise, song } from './cancion.mjs';
+import { dance, noise, song } from './cancion.mjs';
 
 const bell = Object.fromEntries(['boca', 'cuerpo'].map((n) => [n, renderSound(n, RATE)]));
 const DELAY = 0.15; // entre que la app suena y su micrófono lo oye
 
 // Devuelve los errores (ms) de cada 1 anunciado con anticipación, y lo que pasó en cada escucha.
-function listen({ signal, ones }, { loud = 0, seconds = signal.length / RATE, ear = createLiveEar(), follower = createFollower() }) {
+function listen({ signal, ones }, { loud = 0, seconds = signal.length / RATE, ear = createLiveEar(), follower = createFollower(), genre = 'salsa' }) {
   const mic = new Float32Array(Math.ceil((seconds + 5) * RATE)), own = mic.slice();
   mic.set(signal.subarray(0, mic.length));
   const errors = [], news = [];
+  const turn = genre === 'salsa' ? 8 : 4; // en los otros no se distingue el 1 del 5
   for (let now = 2; now <= seconds; now += 2) {
     const range = [Math.round((now - 2) * RATE), Math.round(now * RATE)];
     const heard = ear.push(mic.slice(...range), own.slice(...range));
@@ -26,7 +27,7 @@ function listen({ signal, ones }, { loud = 0, seconds = signal.length / RATE, ea
     const { line } = follower;
     if (follower.quiet) continue;
     const from = now + 0.4, to = from + 2;
-    for (const t of ones) if (t >= from && t < to) errors.push((((follower.beatAt(t) + 4) % 8) - 4) * line.T * 1000);
+    for (const t of ones) if (t >= from && t < to) errors.push((((follower.beatAt(t) + turn / 2) % turn) - turn / 2) * line.T * 1000);
     for (let k = Math.ceil(2 * (line.beat + (from - line.t) / line.T)); ; k++) {
       const t = line.t + (k / 2 - line.beat) * line.T;
       if (t >= to) break;
@@ -77,13 +78,28 @@ test('sin salsa no toca nada', () => {
   assert.ok(news.every((n) => n === 'buscando'), news.join(' '));
 });
 
-test('si la persona marca el 1, no se lo cambia', () => {
-  const s = song({ index: 1, bpm: 185, cycles: 12 });
-  const first = listen(s, { seconds: 14 });
-  first.follower.oneAt(s.ones[4] + 2 * first.follower.line.T);
-  const after = listen(s, first);
-  assert.ok(after.errors.length && after.errors.every((e) => Math.abs(e + 2 * 324) < 60), after.errors.map(Math.round).join(' '));
+test('el 1 de la persona es una ayuda: se corrige si está mal, y se respeta si insiste', () => {
+  const s = song({ index: 1, bpm: 185, cycles: 28, drift: 0 });
+  const heard = listen(s, { seconds: 14 }), { follower } = heard;
+  const off = (t) => Math.round((((follower.beatAt(t) + 4) % 8) - 4) * 2) / 2;
+  follower.oneAt(s.ones[4] + 2 * follower.line.T);
+  assert.equal(off(s.ones[5]), -2);
+  const found = () => ({ sure: { uno: 2, lado: 1 }, tail: { t: s.ones[6], T: follower.line.T, beat: 0 } });
+  const news = Array.from({ length: 6 }, () => follower.feed(found(), s.ones[6]));
+  assert.equal(news.indexOf('movido'), 4, news.join(' '));
+  assert.equal(off(s.ones[6]), 0);
+  follower.oneAt(s.ones[6] + 2 * follower.line.T);
+  for (let i = 0; i < 12; i++) assert.equal(follower.feed(found(), s.ones[6]), 'sigue');
+  assert.equal(off(s.ones[6]), -2);
 });
+
+for (const genre of ['bachata', 'merengue']) {
+  test(`sigue ${genre} en vivo`, () => {
+    const heard = listen(dance(genre, { bpm: genre === 'bachata' ? 130 : 152 }), { ear: createLiveEar(genre), follower: createFollower(genre), genre });
+    assert.ok(heard.errors.length >= 5, `${heard.errors.length} ${heard.news.join(' ')}`);
+    assert.ok(near(heard.errors, 45), heard.errors.map(Math.round).join(' '));
+  });
+}
 
 test('restar el eco no daña lo que no es suyo', () => {
   const random = noise(8), mic = new Float32Array(RATE * 3).map(() => random() - 0.5);

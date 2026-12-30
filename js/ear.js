@@ -71,7 +71,7 @@ function whistle(ctx, target) {
 
 // Modo escucha: cada dos segundos entrega lo que oyó, ya analizado y con el instante en que terminó.
 // output: nodo por donde sale el sonido de la app. onTick se llama seguido, también con la pantalla bloqueada.
-export async function openLive(ctx, output, { onHeard, onTick, onEnd }) {
+export async function openLive(ctx, output, { genre, onHeard, onTick, onEnd }) {
   const input = await openInput(ctx, 2);
   output.connect(input.node, 0, 1);
   whistle(ctx, output);
@@ -85,7 +85,7 @@ export async function openLive(ctx, output, { onHeard, onTick, onEnd }) {
     if (busy || mic.length < 2 * RATE) return;
     busy = true;
     const end = data.time + data.data.length / ctx.sampleRate;
-    const message = { live: Float32Array.from(mic), own: Float32Array.from(own), first };
+    const message = { live: Float32Array.from(mic), own: Float32Array.from(own), first, genre };
     mic = []; own = []; first = false;
     try {
       const heard = await ask(message);
