@@ -1,6 +1,6 @@
 # Campana
 
-App para aprender a tocar campana de salsa desde cero: cinco módulos con nota (oído, mano, el 1, el coro y velocidad de baile), canciones originales para tocar encima y campana sobre canciones de YouTube. Se instala desde el navegador y funciona sin internet.
+App para aprender a tocar campana de salsa desde cero: cinco módulos con nota (oído, mano, el 1, el coro y velocidad de baile), canciones originales para tocar encima y campana sobre canciones del celular o de YouTube, que la app escucha para encontrar el ritmo y el 1. Se instala desde el navegador y funciona sin internet.
 
 **Abrir la app:** https://elmoraso84.github.io/app-campana/
 
@@ -26,7 +26,11 @@ HTML, CSS y JavaScript sin dependencias ni compilación.
 | `js/songs.js` | Canciones originales |
 | `js/perform.js` | Tocar una pieza por secciones y calificarla |
 | `js/grid.js` | Tiempos de una grabación a partir de los toques |
-| `js/video.js` | YouTube con la campana encima |
+| `js/video.js` | La canción de la persona (archivo o YouTube) con la campana encima |
+| `js/listen.js` | Encuentra la velocidad, el 1 y el lado de la clave en un sonido |
+| `js/listen-worker.js` | Corre `listen.js` sin trabar la pantalla |
+| `js/ear.js`, `js/recorder.js` | Lee un archivo o el micrófono y mide el retraso del celular |
+| `js/files.js` | Guarda las canciones del celular dentro de la app |
 | `js/phrase.js` | Dibujo del patrón: entrada y vuelta |
 | `js/timeline.js` | Dibujo de los 8 tiempos |
 | `js/judge.js` | Decide si un golpe cayó a tiempo |
@@ -35,3 +39,8 @@ HTML, CSS y JavaScript sin dependencias ni compilación.
 Para probarla en el computador: `npm start` y abre http://localhost:8080
 
 Las fuentes Bowlby One y Figtree usan la licencia SIL Open Font License (ver `fonts/`).
+
+## Cómo escucha
+
+- Un archivo del celular se analiza directo. El navegador no entrega el sonido de un video de YouTube, así que se oye una vez por el micrófono, con parlante. Nada sale del celular.
+- `test/listen.test.mjs` mide los aciertos con canciones hechas por la app. No se ha medido con grabaciones comerciales: ahí puede fallar más, sobre todo el lado de la clave.

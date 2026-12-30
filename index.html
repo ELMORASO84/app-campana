@@ -69,9 +69,10 @@
       <p>Canciones hechas para esta app. Te avisan cuándo escuchar y cuándo entrar.</p>
       <div id="song-list" class="list"></div>
       <h2>Con tu canción favorita</h2>
-      <p>Busca la canción en YouTube, copia el enlace y pégalo aquí. Tú marcas el paso y la app pone la campana encima.</p>
+      <p>La app escucha la canción, encuentra el ritmo y el 1, y toca la campana encima. Tú no marcas nada.</p>
+      <label class="big file">Escoger una canción del celular<input id="f-pick" type="file" accept="audio/*"></label>
       <form id="v-form" class="paste">
-        <input id="v-url" type="text" inputmode="url" autocomplete="off" placeholder="Enlace de YouTube" aria-label="Enlace de YouTube">
+        <input id="v-url" type="text" inputmode="url" autocomplete="off" placeholder="O pega un enlace de YouTube" aria-label="Enlace de YouTube">
         <button type="submit">Abrir</button>
       </form>
       <div id="my-songs" class="list"></div>
@@ -85,19 +86,25 @@
       <p id="v-status" class="status" role="status"></p>
       <div id="v-phrase" class="phrase" hidden></div>
       <div id="v-timeline" class="timeline" role="img"></div>
-      <p id="v-help"></p>
-      <button id="v-tap" class="big tap" type="button">TOCA AQUÍ<small id="v-count"></small></button>
+      <div id="v-listen">
+        <p id="v-listen-text"></p>
+        <button id="v-hear" class="big" type="button">Escuchar la canción</button>
+        <p class="fine"><button id="v-by-hand" class="link" type="button">Prefiero marcar el paso yo</button></p>
+      </div>
+      <div id="v-hand">
+        <p>Dale ▶ y toca este botón con cada paso del pie, sin parar.</p>
+        <button id="v-tap" class="big tap" type="button">TOCA AQUÍ<small id="v-count"></small></button>
+      </div>
       <div id="v-tools">
-        <button id="v-one" class="big" type="button">El 1 es ¡ahora!</button>
-        <div class="pair">
-          <button type="button" data-shift="1">Va atrasado: +1</button>
-          <button type="button" data-shift="-1">Va adelantado: −1</button>
+        <div id="v-auto">
+          <p id="v-sure"></p>
+          <button id="v-other" class="big soft" type="button">¿Suena corrida? Probar otra</button>
         </div>
         <fieldset class="seg wide">
-          <legend>Clave: prueba las dos y quédate con la que no pelea con la canción. La campana cambia con ella</legend>
-          <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
-          <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
-          <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
+          <legend>¿Qué vas a tocar?</legend>
+          <label><input type="radio" name="v-nivel" value="boca"><span>Solo boca</span></label>
+          <label><input type="radio" name="v-nivel" value="completa"><span>Patrón actual</span></label>
+          <label><input type="radio" name="v-nivel" value="antigua"><span>Forma antigua</span></label>
         </fieldset>
         <fieldset class="seg wide">
           <legend>¿Cuándo tocas la campana?</legend>
@@ -105,26 +112,47 @@
           <label><input type="radio" name="v-parte" value="coro"><span>Solo en el coro</span></label>
         </fieldset>
         <div id="v-coros">
-        <div class="pair">
-          <button id="v-coro" type="button">Aquí empieza el coro</button>
-          <button id="v-verso" type="button">Aquí vuelve el verso</button>
-        </div>
-        <p class="fine"><span id="v-marks"></span> <button id="v-clear" class="link" type="button">Borrar marcas</button></p>
+          <div class="pair">
+            <button id="v-coro" type="button">Aquí empieza el coro</button>
+            <button id="v-verso" type="button">Aquí vuelve el verso</button>
+          </div>
+          <p class="fine"><span id="v-marks"></span> <button id="v-clear" class="link" type="button">Borrar marcas</button></p>
         </div>
         <label class="switch"><input id="v-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú</span></label>
-        <div class="pair">
-          <button id="v-again" type="button">Se corrió: marcar el paso otra vez</button>
-          <button id="v-share" type="button">Compartir con mis marcas</button>
-        </div>
-        <p class="fine">Velocidad marcada: <strong id="v-bpm"></strong></p>
+        <details class="more">
+          <summary>¿Suena tarde o temprano? Ajustar</summary>
+          <p class="fine">La campana suena:</p>
+          <div class="pair">
+            <button type="button" data-nudge="0.03">Tarde: adelantarla un poquito</button>
+            <button type="button" data-nudge="-0.03">Temprano: atrasarla un poquito</button>
+          </div>
+          <p class="fine">El 1 está en otro lugar:</p>
+          <button id="v-one" class="big soft" type="button">El 1 es ¡ahora!</button>
+          <div class="pair">
+            <button type="button" data-shift="1">Va atrasado: +1</button>
+            <button type="button" data-shift="-1">Va adelantado: −1</button>
+          </div>
+          <fieldset class="seg wide">
+            <legend>Oír la clave encima (la campana cambia con ella)</legend>
+            <label><input type="radio" name="v-clave" value=""><span>Sin clave</span></label>
+            <label><input type="radio" name="v-clave" value="2-3"><span>2-3</span></label>
+            <label><input type="radio" name="v-clave" value="3-2"><span>3-2</span></label>
+          </fieldset>
+          <div class="pair">
+            <button id="v-relisten" type="button">Escuchar otra vez</button>
+            <button id="v-again" type="button">Marcar el paso yo</button>
+          </div>
+          <p class="fine">Velocidad encontrada: <strong id="v-bpm"></strong></p>
+        </details>
+        <button id="v-share" class="big soft" type="button">Compartir esta canción con el ritmo listo</button>
       </div>
       <fieldset class="seg wide">
-        <legend>Velocidad del video</legend>
+        <legend>Velocidad de la canción</legend>
         <label><input type="radio" name="v-rate" value="0.5"><span>Muy lento</span></label>
         <label><input type="radio" name="v-rate" value="0.75"><span>Lento</span></label>
         <label><input type="radio" name="v-rate" value="1" checked><span>Normal</span></label>
       </fieldset>
-      <p class="fine"><a id="v-open" target="_blank" rel="noopener">Abrir en YouTube</a> · <button id="v-remove" class="link" type="button">Quitar de mis canciones</button></p>
+      <p class="fine"><span id="v-web"><a id="v-open" target="_blank" rel="noopener">Abrir en YouTube</a> · </span><button id="v-remove" class="link" type="button">Quitar de mis canciones</button></p>
     </section>
 
     <section id="practicar" class="view" aria-label="Practicar" hidden>
@@ -251,15 +279,10 @@
         <a class="go" href="#aprender/coro">Practicar la entrada</a>
       </details>
       <details>
-        <summary>Usar una canción de YouTube</summary>
-        <ol>
-          <li>En <a href="#canciones">Canciones</a>, pega el enlace. Si instalaste la app en Android, también puedes tocar «Compartir» en YouTube y elegir Campana.</li>
-          <li>Dale ▶ y marca el paso con el botón grande. Así la app aprende la velocidad.</li>
-          <li>Revisa que el 1 caiga donde vuelve a empezar la frase. Si no, toca «El 1 es ¡ahora!».</li>
-          <li>Prueba la clave 2-3 y la 3-2. La correcta se siente encajada; la otra choca con el piano y los coros.</li>
-          <li>Elige si tocas toda la canción o solo en el coro. Para el coro, marca dónde empieza y la app te avisará cuándo entrar.</li>
-        </ol>
-        <p>La app no puede escuchar el video, por eso necesita que le marques el paso. En una grabación la banda puede acelerar un poco: si la campana se corre, marca otra vez en ese punto.</p>
+        <summary>Usar tu canción favorita</summary>
+        <p><strong>Del celular:</strong> en <a href="#canciones">Canciones</a>, escoge el archivo. La app lo escucha en unos segundos y ya puedes tocar.</p>
+        <p><strong>De YouTube:</strong> pega el enlace. Si instalaste la app en Android, también puedes tocar «Compartir» en YouTube y elegir Campana. La primera vez la app escucha por el micrófono: quita los audífonos y sube el volumen. Después ya se acuerda y puedes usar audífonos.</p>
+        <p>La app puede equivocarse, sobre todo con el lado de la clave. Si la campana se siente corrida, toca «Probar otra» hasta que encaje. Lo que oye el micrófono no sale de tu celular.</p>
       </details>
       <details>
         <summary>Instalar en el celular</summary>

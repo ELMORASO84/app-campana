@@ -257,3 +257,12 @@ nav a { font-size: .9rem; }
 #jugar.sonando :is(#g-text, #g-guide-row, #g-nivel, #g-parte) { display: none; }
 #g-parte, #g-guide-row { margin-top: 14px; }
 #v-tools .seg { margin-bottom: 14px; }
+.soft { background: none; border: 1.5px solid var(--linea); color: var(--papel); min-height: 52px; font-size: 1rem; }
+.file { position: relative; cursor: pointer; margin-bottom: 12px; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.file:focus-within { outline: 3px solid var(--papel); outline-offset: 2px; }
+#v-auto { margin: 14px 0 18px; }
+#v-sure { margin: 0 0 10px; }
+#v-listen { margin-top: 4px; }
+.frame.audio { aspect-ratio: auto; border-radius: 28px; }
+.frame audio { width: 100%; display: block; }

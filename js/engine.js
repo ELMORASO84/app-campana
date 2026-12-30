@@ -79,6 +79,10 @@ export class Engine {
     this.#play(sound, gain, time, this.#channels[channel], note);
   }
 
+  get ctx() {
+    return this.#ctx;
+  }
+
   get now() {
     return this.#ctx?.currentTime ?? 0;
   }

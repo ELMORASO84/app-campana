@@ -1,11 +1,28 @@
-// Canción de YouTube con la campana encima. El navegador no deja oír el audio del video,
-// así que la persona marca el pulso y la app calcula el resto a partir del reloj del video.
+// Canción de la persona (archivo o YouTube) con la campana encima.
+// Un archivo se analiza directo. El navegador no entrega el audio de un video de YouTube, así que
+// la app lo oye una vez por el micrófono y guarda el ritmo; marcar el paso a mano queda de respaldo.
 import { eventsAt, lane } from './patterns.js';
-import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, fitTaps, inChorus, markOne, nextStep, shift, videoId } from './grid.js';
+import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, fitTaps, inChorus, markOne, nextStep, shift, thin, videoId } from './grid.js';
+import { analyzeFile, analyzeInBackground, openMicrophone } from './ear.js';
+import { deleteFile, getFile, isFileId } from './files.js';
+import { SURE, rotate } from './listen.js';
 import { createPhrase } from './phrase.js';
 import { bellLabel, createTimeline } from './timeline.js';
 
 const STORE = 'campana:canciones';
+const LISTEN = 25; // segundos mínimos para reconocer el ritmo por el micrófono
+
+const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+
+// El reproductor de un archivo, con la misma forma que el de YouTube.
+const filePlayer = (audio, url) => ({
+  getPlayerState: () => (audio.paused || audio.ended ? 2 : 1),
+  getPlaybackRate: () => audio.playbackRate,
+  getCurrentTime: () => audio.currentTime,
+  setPlaybackRate(rate) { audio.playbackRate = rate; },
+  playVideo: () => audio.play(),
+  destroy() { audio.pause(); audio.removeAttribute('src'); URL.revokeObjectURL(url); },
+});
 
 let api;
 function loadApi() {
@@ -40,12 +57,12 @@ function createClock(player) {
   };
 }
 
-export function createVideo({ $, engine, prefs, toast }) {
+export function createVideo({ $, engine, prefs, toast, setNivel }) {
   const timeline = createTimeline($('v-timeline'));
   const phrase = createPhrase($('v-phrase'));
   let songs = {};
   try { songs = JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { /* sin canciones */ }
-  let song = null, player = null, clock = null, timer, frame, taps = [], marking = true, cursor = 0, token = null;
+  let song = null, player = null, clock = null, timer, frame, taps = [], mode = 'listen', mic = null, hearing = null, learned = false, cursor = 0, token = null;
 
   const store = () => {
     if (song?.anchors.length) songs[song.id] = song;
@@ -55,18 +72,44 @@ export function createVideo({ $, engine, prefs, toast }) {
   const byChorus = () => prefs.parte === 'coro' && song.marks.length > 0;
   const playing = () => player?.getPlayerState?.() === 1;
 
+  // Lo que se marca a mano trae el retraso del dedo; lo que la app escucha, no.
+  const lag = () => engine.latency + (song.heard ? 0 : engine.offset) + (prefs.nudge ?? 0);
+  const status = (text, cue = false) => {
+    if ($('v-status').textContent !== text) $('v-status').textContent = text;
+    $('v-status').classList.toggle('cue', cue);
+  };
+
+  // mode: 'listen' (falta escucharla), 'hand' (marcar el paso) o 'ready'
   function render() {
-    const ready = song.anchors.length > 0;
-    $('v-tap').hidden = !marking;
-    $('v-tools').hidden = marking || !ready;
-    $('v-help').textContent = marking
-      ? 'Dale ▶ al video. Cuando sientas el ritmo, toca este botón con cada paso del pie, sin parar.'
-      : 'Mira si el 1 cae donde vuelve a empezar la frase. Si no, corrígelo con estos botones.';
+    const file = isFileId(song.id);
+    const marking = mode !== 'ready';
+    $('v-listen').hidden = mode !== 'listen';
+    $('v-hand').hidden = mode !== 'hand';
+    $('v-tools').hidden = marking;
+    $('v-listen-text').textContent = file
+      ? 'La app va a escuchar el archivo para encontrar el ritmo y el 1.'
+      : 'Solo esta vez, quita los audífonos y sube el volumen: la app escucha el video por el micrófono. Después ya se acuerda.';
+    $('v-hear').textContent = mic ? 'Empezar a tocar ya' : 'Escuchar la canción';
+    $('v-hear').hidden = !!mic && !learned;
+    $('v-by-hand').hidden = !!mic;
     $('v-count').textContent = `Faltan ${Math.max(0, MIN_TAPS + 4 - taps.length)} toques`;
+    $('v-auto').hidden = !song.auto;
+    $('v-share').hidden = $('v-web').hidden = file;
+    if (song.auto) {
+      const doubt = song.sure.uno < SURE.uno || song.sure.lado < SURE.lado;
+      $('v-sure').textContent = doubt
+        ? 'Encontré el ritmo, pero no estoy segura de dónde va el 1. Oye si la campana encaja; si se siente corrida, prueba otra.'
+        : 'Encontré el ritmo y el 1. Si aun así la campana se siente corrida, prueba otra.';
+      if (song.until) {
+        const s = Math.round(song.until);
+        $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, escúchala completa en «Ajustar».`;
+      }
+    }
     const bell = lane('campana', { nivel: prefs.nivel, clave: song.clave || '2-3' });
     const rows = [{ name: 'Campana', marks: bell }];
     if (song.clave) rows.push({ name: 'Clave', marks: lane('clave', { clave: song.clave }) });
     timeline.draw(rows, bellLabel(bell));
+    document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.checked = i.value === prefs.nivel; });
     phrase.draw(!marking && prefs.nivel !== 'boca' ? bell : null);
     // Los 8 tiempos solo hacen falta para comparar con la clave o tocar solo boca.
     $('v-timeline').hidden = marking || (prefs.nivel !== 'boca' && !song.clave);
@@ -74,7 +117,7 @@ export function createVideo({ $, engine, prefs, toast }) {
     document.querySelectorAll('[name=v-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
     $('v-coros').hidden = prefs.parte !== 'coro';
     $('v-bell').checked = prefs.videoBell !== false;
-    if (ready) $('v-bpm').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
+    if (!marking) $('v-bpm').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
     const coros = song.marks.filter((m) => m.coro).length;
     $('v-marks').textContent = song.marks.length
       ? `${coros} ${coros === 1 ? 'coro marcado' : 'coros marcados'}.`
@@ -92,10 +135,12 @@ export function createVideo({ $, engine, prefs, toast }) {
   function schedule() {
     if (!playing()) { clock.reset(); return; }
     if (clock.sync()) { engine.silence(); cursor = 0; phrase.reset(); }
-    if (marking || !song.anchors.length) return;
-    const lag = engine.latency + engine.offset;
+    if (mode !== 'ready' || !song.anchors.length) return;
+    if (!engine.ctx) engine.unlock().catch(() => {});
+    if (engine.ctx?.state !== 'running') return;
+    const late = lag();
     const v = clock.at(performance.now());
-    const horizon = v + (0.18 + Math.max(0, lag)) * clock.rate;
+    const horizon = v + (0.18 + Math.max(0, late)) * clock.rate;
     cursor = Math.max(cursor, v);
     for (let guard = 0; guard < 32; guard++) {
       const { time, step } = nextStep(song.anchors, cursor);
@@ -105,7 +150,7 @@ export function createVideo({ $, engine, prefs, toast }) {
       const rest = byChorus() && !inChorus(song.marks, time + 0.05);
       if (prefs.videoBell !== false && !rest) channels.push('campana');
       if (song.clave) channels.push('clave');
-      const when = engine.now + (time - v) / clock.rate - lag;
+      const when = engine.now + (time - v) / clock.rate - late;
       if (when < engine.now) continue;
       for (const e of eventsAt(0, step, channels, { nivel: prefs.nivel, clave: song.clave || '2-3' })) engine.playAt(e, when);
     }
@@ -113,7 +158,7 @@ export function createVideo({ $, engine, prefs, toast }) {
 
   function draw() {
     frame = requestAnimationFrame(draw);
-    if (marking || !song?.anchors.length || !playing()) return;
+    if (mode !== 'ready' || !song?.anchors.length || !playing()) return;
     const v = clock.at(performance.now());
     if (!Number.isFinite(v)) return;
     const has = byChorus();
@@ -124,53 +169,79 @@ export function createVideo({ $, engine, prefs, toast }) {
     else phrase.reset();
     const soon = !on && inChorus(song.marks, v + 8 * song.anchors[0].T);
     const text = !has ? (prefs.parte === 'coro' ? 'Marca dónde empieza el coro' : '¡Toca toda la canción!') : on ? 'Coro: ¡toca!' : soon ? 'Prepárate: ya viene el coro' : 'Verso: todavía no toques';
-    if ($('v-status').textContent !== text) $('v-status').textContent = text;
-    $('v-status').classList.toggle('cue', has && (on || soon));
+    status(engine.ctx?.state === 'running' ? text : 'Toca la pantalla una vez para que suene la campana', has && (on || soon));
+  }
+
+  function ready() {
+    clock = createClock(player);
+    timer = setInterval(schedule, 30);
+    draw();
+    render();
+  }
+
+  async function openFile(mine) {
+    const file = await getFile(song.id);
+    if (token !== mine) return;
+    if (!file) { status('Esta canción ya no está en la app. Vuelve a escogerla.'); return; }
+    song.title ||= file.name.replace(/\.\w+$/, '');
+    const audio = Object.assign(new Audio(), { controls: true, preservesPitch: true });
+    const url = URL.createObjectURL(file);
+    audio.src = url;
+    $('v-frame').replaceChildren(audio);
+    player = filePlayer(audio, url);
+    ready();
+    if (mode === 'ready') status('Dale ▶ a la canción');
+    else await hearFile(file);
+  }
+
+  async function openYouTube(mine) {
+    const YT = await loadApi();
+    if (token !== mine) return;
+    const slot = document.createElement('div');
+    $('v-frame').replaceChildren(slot);
+    player = new YT.Player(slot, {
+      videoId: song.id, width: '100%', height: '100%',
+      playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+      events: {
+        onReady() {
+          if (token !== mine) return;
+          song.title = player.getVideoData?.()?.title || song.title;
+          store();
+          ready();
+          status(mode === 'ready' ? 'Dale ▶ al video' : 'Falta que la app la escuche');
+        },
+        onError(e) {
+          if (token !== mine) return;
+          status(e.data === 101 || e.data === 150
+            ? 'Quien subió este video no deja usarlo en otras apps. Prueba con otra versión de la canción.'
+            : 'No pude abrir este video. Revisa el enlace o prueba con otro.');
+        },
+      },
+    });
   }
 
   async function open(next) {
     close();
     const mine = (token = {});
     song = { marks: [], anchors: [], clave: '', title: '', ...next };
-    marking = !song.anchors.length;
+    mode = song.anchors.length ? 'ready' : 'listen';
     taps = [];
-    $('v-status').textContent = 'Cargando el video…';
-    $('v-status').classList.remove('cue');
+    const file = isFileId(song.id);
+    $('v-frame').classList.toggle('audio', file);
+    status(file ? 'Abriendo la canción…' : 'Cargando el video…');
     $('v-open').href = `https://www.youtube.com/watch?v=${song.id}`;
     render();
     try {
-      const YT = await loadApi();
-      if (token !== mine) return;
-      const slot = document.createElement('div');
-      $('v-frame').replaceChildren(slot);
-      player = new YT.Player(slot, {
-        videoId: song.id, width: '100%', height: '100%',
-        playerVars: { playsinline: 1, rel: 0, origin: location.origin },
-        events: {
-          onReady() {
-            if (token !== mine) return;
-            clock = createClock(player);
-            song.title = player.getVideoData?.()?.title || song.title;
-            store();
-            $('v-status').textContent = marking ? 'Marca el pulso' : 'Dale ▶ al video';
-            timer = setInterval(schedule, 30);
-            draw();
-          },
-          onError(e) {
-            if (token !== mine) return;
-            $('v-status').textContent = e.data === 101 || e.data === 150
-              ? 'Quien subió este video no deja usarlo en otras apps. Prueba con otra versión de la canción.'
-              : 'No pude abrir este video. Revisa el enlace o prueba con otro.';
-          },
-        },
-      });
-    } catch {
-      if (token === mine) $('v-status').textContent = 'No pude conectarme a YouTube. Revisa tu internet.';
+      await (file ? openFile(mine) : openYouTube(mine));
+    } catch (error) {
+      console.error(error);
+      if (token === mine) status(file ? 'No pude abrir este archivo. Prueba con otro.' : 'No pude conectarme a YouTube. Revisa tu internet.');
     }
   }
 
   function close() {
     token = null;
+    stopMic();
     clearInterval(timer);
     cancelAnimationFrame(frame);
     engine.silence();
@@ -178,6 +249,151 @@ export function createVideo({ $, engine, prefs, toast }) {
     player = clock = null;
     $('v-frame').replaceChildren();
   }
+
+  // ---- Escuchar ----
+  function learn(found, byMic) {
+    song.auto = { anchors: thin(found.anchors), options: found.options.slice(0, 8), choice: 0 };
+    song.sure = found.sure;
+    song.heard = true;
+    const end = found.anchors.at(-1).t, total = player.getDuration?.() ?? 0;
+    song.until = byMic && !(total && end > total - 25) ? end : null;
+    song.clave = '';
+    mode = 'ready';
+    update({ anchors: song.auto.anchors });
+  }
+
+  async function hearFile(file) {
+    const mine = token;
+    mode = 'listen';
+    render();
+    $('v-hear').disabled = true;
+    status('Escuchando la canción…', true);
+    try {
+      file ??= await getFile(song.id);
+      const found = await analyzeFile(file);
+      if (token !== mine) return;
+      if (found) {
+        learn(found);
+        status('¡Lista! Dale ▶ a la canción');
+      } else status('No le encontré un ritmo de salsa a esta canción. Prueba con otra o marca el paso tú.');
+    } catch (error) {
+      console.error(error);
+      if (token === mine) status('No pude leer este archivo. Prueba con un MP3.');
+    } finally {
+      $('v-hear').disabled = false;
+    }
+  }
+
+  function stopMic() {
+    clearInterval(hearing);
+    mic?.stop();
+    mic = null;
+  }
+
+  async function hearVideo() {
+    const mine = token;
+    if (!clock) { toast('Espera a que cargue el video'); return; }
+    await engine.unlock();
+    engine.silence();
+    mode = 'listen';
+    try {
+      mic = await openMicrophone(engine.ctx);
+    } catch (error) {
+      console.error(error);
+      status(error.name === 'NotAllowedError' ? 'La app necesita permiso para usar el micrófono.' : 'No pude usar el micrófono.');
+      return;
+    }
+    if (token !== mine) { stopMic(); return; }
+    learned = false;
+    render();
+    player.setPlaybackRate(1);
+    document.querySelector('[name=v-rate][value="1"]').checked = true;
+    player.playVideo?.();
+    // Diferencia entre el reloj del video y el del audio. Si salta (anuncio, internet lento,
+    // la persona movió el video) se empieza a oír de nuevo.
+    let samples = [], found = null, busy = false, nextTry = LISTEN, quiet = 0;
+    hearing = setInterval(async () => {
+      const state = player.getPlayerState();
+      const stopped = state === 0 || state === 2;
+      const heard = samples.length ? mic.seconds : 0;
+      const done = found && (stopped || mic.finish);
+      if (!done && state !== 1) {
+        samples = [];
+        status(found ? 'Sigue sonando y la aprendo mejor' : 'Dale ▶ al video para que lo escuche', true);
+        return;
+      }
+      if (!done) {
+        const offset = clock.at(performance.now()) - engine.now;
+        if (!Number.isFinite(offset)) return;
+        if (!samples.length || Math.abs(offset - median(samples)) > 0.25) {
+          samples = [];
+          mic.begin();
+          nextTry = LISTEN;
+        }
+        samples.push(offset);
+        quiet = mic.level < 0.003 ? quiet + 1 : 0;
+        if (quiet > 8) status('Casi no oigo la canción. Quita los audífonos y sube el volumen.', true);
+        else if (found) status('¡Ya encontré el ritmo! Déjala sonar completa para aprenderla toda', true);
+        else if (heard >= LISTEN + 5) status('Todavía no le encuentro el ritmo. Sigo escuchando…', true);
+        else {
+          const left = Math.max(1, Math.ceil(LISTEN - heard));
+          status(`Escuchando… ${left === 1 ? 'falta 1 segundo' : `faltan ${left} segundos`}`, true);
+        }
+      }
+      if (done) {
+        stopMic();
+        learn(found, true);
+        status('¡Lista! Ya puedes ponerte los audífonos');
+        toast('Ritmo guardado');
+        return;
+      }
+      if (busy || heard < nextTry) return;
+      busy = true;
+      nextTry = heard + 20;
+      const current = mic, start = mic.start, mid = median(samples);
+      // El micrófono oye un sonido programado después de «delay»; parte de eso es la salida.
+      const [result, delay] = await Promise.all([
+        analyzeInBackground(mic.signal()), mic.delay(),
+      ]).catch(() => [null, null]);
+      busy = false;
+      if (mic !== current || !result) return;
+      const input = delay === null ? 0.04 : delay - engine.latency;
+      found = { ...result, anchors: result.anchors.map((a) => ({ ...a, t: a.t + start - input + mid })) };
+      learned = true;
+      render();
+    }, 500);
+  }
+
+  // Al volver a una canción guardada, el primer toque despierta el sonido.
+  document.addEventListener('pointerdown', () => { if (song && player) engine.unlock().catch(() => {}); });
+
+  $('v-hear').onclick = () => {
+    if (!mic) { (isFileId(song.id) ? hearFile() : hearVideo()); return; }
+    mic.finish = true;
+  };
+  $('v-relisten').onclick = () => (isFileId(song.id) ? hearFile() : hearVideo());
+  $('v-by-hand').onclick = $('v-again').onclick = () => {
+    mode = 'hand';
+    taps = [];
+    engine.silence();
+    status('Marca el paso');
+    render();
+  };
+  $('v-other').onclick = () => {
+    const { options, anchors } = song.auto;
+    song.auto.choice = (song.auto.choice + 1) % options.length;
+    engine.unlock();
+    update({ anchors: rotate(anchors, options[song.auto.choice]) });
+    toast(song.auto.choice ? `Opción ${song.auto.choice + 1} de ${options.length}` : 'De vuelta a la primera');
+  };
+  document.querySelectorAll('[data-nudge]').forEach((b) => {
+    b.onclick = () => {
+      prefs.nudge = Math.round(((prefs.nudge ?? 0) + +b.dataset.nudge) * 1000) / 1000;
+      engine.unlock();
+      update({});
+      toast(prefs.nudge ? `${Math.abs(prefs.nudge * 1000)} milésimas ${prefs.nudge > 0 ? 'antes' : 'después'}` : 'Sin ajuste');
+    };
+  });
 
   $('v-tap').addEventListener('pointerdown', async (e) => {
     if (!clock || !playing()) { toast('Primero dale ▶ al video'); return; }
@@ -197,8 +413,11 @@ export function createVideo({ $, engine, prefs, toast }) {
       render();
       return;
     }
-    marking = false;
-    update({ anchors: addAnchor(song.anchors, fit) });
+    mode = 'ready';
+    // Con ritmo automático la persona prefirió empezar de cero.
+    const base = song.auto ? [] : song.anchors;
+    Object.assign(song, { auto: null, heard: false });
+    update({ anchors: addAnchor(base, fit) });
   });
   $('v-tap').addEventListener('click', () => engine.unlock()); // Android solo libera el sonido al soltar
 
@@ -214,8 +433,8 @@ export function createVideo({ $, engine, prefs, toast }) {
   document.querySelectorAll('[data-shift]').forEach((b) => {
     b.onclick = () => update({ anchors: shift(song.anchors, player?.getCurrentTime?.() ?? 0, +b.dataset.shift) });
   });
-  $('v-again').onclick = () => { marking = true; taps = []; engine.silence(); $('v-status').textContent = 'Marca el pulso otra vez'; $('v-status').classList.remove('cue'); render(); };
   document.querySelectorAll('[name=v-clave]').forEach((i) => { i.onchange = () => { engine.unlock(); update({ clave: i.value }); }; });
+  document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.onchange = () => { setNivel(i.value); engine.unlock(); update({}); }; });
   document.querySelectorAll('[name=v-rate]').forEach((i) => { i.onchange = () => player?.setPlaybackRate?.(+i.value); });
   document.querySelectorAll('[name=v-parte]').forEach((i) => { i.onchange = () => { prefs.parte = i.value; engine.unlock(); update({}); }; });
   $('v-bell').onchange = (e) => { prefs.videoBell = e.target.checked; engine.unlock(); update({}); };
@@ -236,7 +455,7 @@ export function createVideo({ $, engine, prefs, toast }) {
     open, close, videoId, decodeSong,
     get songs() { return Object.values(songs); },
     find: (id) => songs[id],
-    remove(id) { delete songs[id]; song = null; store(); },
+    remove(id) { if (isFileId(id)) deleteFile(id).catch(() => {}); delete songs[id]; song = null; store(); },
     link: () => `${new URL('./', location.href).href}#canciones/video/${encodeSong(song)}`,
     get ready() { return !!song?.anchors.length; },
     refresh: () => song && render(),

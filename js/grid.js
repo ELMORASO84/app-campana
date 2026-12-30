@@ -83,23 +83,45 @@ export function videoId(text) {
 const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
 // Las marcas viajan dentro del enlace compartido.
-export function encodeSong({ id, anchors, marks, clave }) {
-  const data = [id, clave, anchors.map((a) => [round(a.t, 3), round(a.T, 5), a.beat]), marks.map((m) => [round(m.t, 2), +m.coro])];
+export function encodeSong({ id, anchors, marks, clave, heard }) {
+  const data = [id, clave, anchors.map((a) => [round(a.t, 3), round(a.T, 5), a.beat]), marks.map((m) => [round(m.t, 2), +m.coro]), +!!heard];
   return btoa(JSON.stringify(data)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
 export function decodeSong(text) {
   try {
-    const [id, clave, anchors, marks] = JSON.parse(atob(text.replaceAll('-', '+').replaceAll('_', '/')));
+    const [id, clave, anchors, marks, heard] = JSON.parse(atob(text.replaceAll('-', '+').replaceAll('_', '/')));
     const nums = [...anchors.flat(), ...marks.flat()];
     if (!/^[\w-]{11}$/.test(id) || !['2-3', '3-2', ''].includes(clave) || !nums.every(Number.isFinite)
       || !anchors.length || anchors.some((a) => !(a[1] > 0.1 && a[1] < 2))) return null;
     return {
-      id, clave,
+      id, clave, heard: heard === 1,
       anchors: anchors.map(([t, T, beat]) => ({ t, T, beat })),
       marks: marks.map(([t, coro]) => ({ t, coro: !!coro })),
     };
   } catch {
     return null;
   }
+}
+
+// Deja solo las anclas necesarias: las que se pueden calcular con sus vecinas sobran.
+export function thin(anchors, tol = 0.012) {
+  if (anchors.length < 3) return anchors;
+  // Cuántos pulsos van desde la primera ancla, contados de una en una.
+  let n = 0;
+  const count = anchors.map((a, i) => (i ? (n += Math.max(1, Math.round((a.t - anchors[i - 1].t) / anchors[i - 1].T))) : 0));
+  const pace = (i, j) => (anchors[j].t - anchors[i].t) / (count[j] - count[i]);
+  const keep = [0];
+  for (let to = 2; to < anchors.length; to++) {
+    const from = keep.at(-1), a = anchors[from], T = pace(from, to);
+    for (let m = from + 1; m <= to; m++) {
+      const beats = count[m] - count[from];
+      if (Math.abs(a.t + beats * T - anchors[m].t) > tol || (a.beat + beats - anchors[m].beat) % 8 !== 0) {
+        keep.push(to - 1);
+        break;
+      }
+    }
+  }
+  keep.push(anchors.length - 1);
+  return keep.map((i, k) => ({ ...anchors[i], T: k + 1 < keep.length ? pace(i, keep[k + 1]) : anchors[i].T }));
 }

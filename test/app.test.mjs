@@ -126,7 +126,7 @@ test('reconoce enlaces de YouTube y las marcas viajan en el enlace', () => {
     assert.equal(grid.videoId(url), 'abcdefghijk', url);
   }
   assert.equal(grid.videoId('https://vimeo.com/1'), null);
-  const song = { id: 'abcdefghijk', clave: '2-3', anchors: [{ t: 10.5, T: 0.33333, beat: 3 }], marks: [{ t: 60, coro: true }] };
+  const song = { heard: true, id: 'abcdefghijk', clave: '2-3', anchors: [{ t: 10.5, T: 0.33333, beat: 3 }], marks: [{ t: 60, coro: true }] };
   assert.deepEqual(grid.decodeSong(grid.encodeSong(song)), song);
   assert.equal(grid.decodeSong('basura'), null);
 });
