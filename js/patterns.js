@@ -32,11 +32,12 @@ export const PATTERNS = {
 // Raíces MIDI, un acorde por compás: Do, Fa, Sol, Fa.
 const ROOTS = [36, 41, 43, 41];
 
-export function bassNote(cycle, step) {
+export function bassNote(cycle, step, roots = ROOTS) {
   const bar = cycle * 2 + (step >= 8 ? 1 : 0);
   const kind = PATTERNS.bajo[step];
-  if (kind === 'q') return ROOTS[bar % 4] + 7 > 48 ? ROOTS[bar % 4] - 5 : ROOTS[bar % 4] + 7;
-  if (kind === 'r') return ROOTS[(bar + 1) % 4];
+  const root = roots[bar % 4];
+  if (kind === 'q') return root > 41 ? root - 5 : root + 7;
+  if (kind === 'r') return roots[(bar + 1) % 4];
   return null;
 }
 
@@ -72,6 +73,3 @@ export function eventsAt(cycle, step, channels, options) {
   }
   return out;
 }
-
-// "1", "1 y", "2"... para mostrar en pantalla
-export const stepName = (step) => `${Math.floor(step / 2) + 1}${step % 2 ? ' y' : ''}`;

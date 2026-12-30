@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Campana: aprende salsa",
   "short_name": "Campana",
-  "description": "Practica la clave y la campana de salsa y aprende a entrar en las canciones sin cruzarte.",
+  "description": "Aprende campana de salsa desde cero: ejercicios de oído, lecciones por módulos y canciones.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
@@ -10,10 +10,35 @@
   "orientation": "portrait",
   "background_color": "#0d3a32",
   "theme_color": "#0d3a32",
-  "categories": ["music", "education"],
+  "categories": [
+    "music",
+    "education"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

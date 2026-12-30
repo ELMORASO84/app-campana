@@ -1,0 +1,105 @@
+// Cuadrícula de tiempos de una grabación, armada con los toques de la persona.
+// Ancla: { t: segundo de la canción, T: segundos por tiempo, beat: 0-7 (0 = el 1) }.
+
+export const MIN_TAPS = 8;
+
+// Ajusta una recta a los toques. Acepta que se marque cada tiempo o uno sí y uno no.
+export function fitTaps(times) {
+  if (times.length < MIN_TAPS) return null;
+  const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+  const gap = gaps[gaps.length >> 1];
+  if (!(gap > 0.15)) return null;
+  const index = [0];
+  for (let i = 1; i < times.length; i++) index.push(index[i - 1] + Math.round((times[i] - times[i - 1]) / gap));
+  const n = times.length;
+  const mx = index.reduce((a, b) => a + b, 0) / n;
+  const my = times.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0;
+  index.forEach((x, i) => { sxy += (x - mx) * (times[i] - my); sxx += (x - mx) ** 2; });
+  if (!sxx) return null;
+  let T = sxy / sxx;
+  const t = my - T * mx;
+  const rms = Math.sqrt(index.reduce((sum, x, i) => sum + (times[i] - t - T * x) ** 2, 0) / n);
+  if (rms > T * 0.15) return null;
+  // La salsa va más o menos entre 125 y 250 tiempos por minuto.
+  while (60 / T < 125) T /= 2;
+  while (60 / T > 250) T *= 2;
+  return { t, T };
+}
+
+function local(anchors, t) {
+  let i = anchors.length - 1;
+  while (i > 0 && anchors[i].t > t) i--;
+  const a = anchors[i];
+  const next = anchors[i + 1];
+  if (!next) return { ...a };
+  const beats = Math.max(1, Math.round((next.t - a.t) / a.T));
+  return { ...a, T: (next.t - a.t) / beats };
+}
+
+// Tiempo (con decimales) entre 0 y 8.
+export function beatAt(anchors, t) {
+  const a = local(anchors, t);
+  return (((a.beat + (t - a.t) / a.T) % 8) + 8) % 8;
+}
+
+export function addAnchor(anchors, fit) {
+  const beat = anchors.length ? Math.round(beatAt(anchors, fit.t)) % 8 : 0;
+  return [...anchors.filter((a) => Math.abs(a.t - fit.t) > 8), { ...fit, beat }].sort((a, b) => a.t - b.t);
+}
+
+// Corre la cuenta desde el ancla vigente en adelante.
+export function shift(anchors, t, beats) {
+  let from = anchors.length - 1;
+  while (from > 0 && anchors[from].t > t) from--;
+  return anchors.map((a, i) => (i < from ? a : { ...a, beat: (((a.beat + beats) % 8) + 8) % 8 }));
+}
+
+export const markOne = (anchors, t) => shift(anchors, t, -Math.round(beatAt(anchors, t)));
+
+// Siguiente corchea después de t: { time, step }
+export function nextStep(anchors, t) {
+  const { T } = local(anchors, t);
+  const pos = beatAt(anchors, t) * 2;
+  const n = Math.floor(pos + 0.02) + 1;
+  return { time: t + ((n - pos) * T) / 2, step: n % 16 };
+}
+
+export const inChorus = (marks, t) => {
+  let on = false;
+  for (const m of marks) if (m.t <= t) on = m.coro;
+  return on;
+};
+
+export function addMark(marks, t, coro) {
+  return [...marks.filter((m) => Math.abs(m.t - t) > 3), { t, coro }].sort((a, b) => a.t - b.t);
+}
+
+export function videoId(text) {
+  const m = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^\s#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?![\w-])/.exec(text ?? '');
+  return m ? m[1] : null;
+}
+
+const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+
+// Las marcas viajan dentro del enlace compartido.
+export function encodeSong({ id, anchors, marks, clave }) {
+  const data = [id, clave, anchors.map((a) => [round(a.t, 3), round(a.T, 5), a.beat]), marks.map((m) => [round(m.t, 2), +m.coro])];
+  return btoa(JSON.stringify(data)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+export function decodeSong(text) {
+  try {
+    const [id, clave, anchors, marks] = JSON.parse(atob(text.replaceAll('-', '+').replaceAll('_', '/')));
+    const nums = [...anchors.flat(), ...marks.flat()];
+    if (!/^[\w-]{11}$/.test(id) || !['2-3', '3-2', ''].includes(clave) || !nums.every(Number.isFinite)
+      || !anchors.length || anchors.some((a) => !(a[1] > 0.1 && a[1] < 2))) return null;
+    return {
+      id, clave,
+      anchors: anchors.map(([t, T, beat]) => ({ t, T, beat })),
+      marks: marks.map(([t, coro]) => ({ t, coro: !!coro })),
+    };
+  } catch {
+    return null;
+  }
+}

@@ -1,6 +1,6 @@
 # Campana
 
-App para aprender a tocar campana de salsa desde cero: clave 2-3 y 3-2, golpes de boca y cuerpo, y cómo entrar en las canciones sin cruzarse. Se instala desde el navegador y funciona sin internet.
+App para aprender a tocar campana de salsa desde cero: cinco módulos con nota (oído, mano, el 1, el coro y velocidad de baile), canciones originales para tocar encima y campana sobre canciones de YouTube. Se instala desde el navegador y funciona sin internet.
 
 **Abrir la app:** https://elmoraso84.github.io/app-campana/
 
@@ -22,8 +22,13 @@ HTML, CSS y JavaScript sin dependencias ni compilación.
 | `js/patterns.js` | Los patrones de cada instrumento, en 16 corcheas |
 | `js/synth.js` | Calcula el sonido de cada instrumento |
 | `js/engine.js` | Reloj, mezcla y compensación del retraso del audio |
+| `js/lessons.js` | Módulos, lecciones y notas |
+| `js/songs.js` | Canciones originales |
+| `js/perform.js` | Tocar una pieza por secciones y calificarla |
+| `js/grid.js` | Tiempos de una grabación a partir de los toques |
+| `js/video.js` | YouTube con la campana encima |
+| `js/timeline.js` | Dibujo de los 8 tiempos |
 | `js/judge.js` | Decide si un golpe cayó a tiempo |
-| `js/exercises.js` | Los tres ejercicios de entrada |
 | `js/updates.js` | Consulta `version.json` y aplica actualizaciones |
 
 Para probarla en el computador: `npm start` y abre http://localhost:8080

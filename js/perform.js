@@ -1,0 +1,85 @@
+import { lane } from './patterns.js';
+import { judgeEntry, judgePattern } from './judge.js';
+
+const ms = (s) => Math.round(Math.abs(s) * 1000);
+
+// Toca una pieza por secciones y evalúa la campana de la persona.
+// piece: { sections: [{ name, cycles, play }], nivel, source(cycle, step, section), wait? }
+export function perform({ engine, ui, piece, guide, finish }) {
+  const { sections, nivel } = piece;
+  const plan = sections.flatMap((section) => Array.from({ length: section.cycles }, (_, i) => ({ section, i })));
+  const marks = lane('campana', { nivel });
+  const hits = [];
+
+  function end() {
+    const steps = engine.log;
+    const sd = engine.stepDuration;
+    const entryCycle = plan.findIndex((p) => p.section.play);
+    const entryTime = steps.find((s) => s.cycle === entryCycle && s.step === 0).time;
+    const targets = steps
+      .filter((s) => plan[s.cycle]?.section.play && marks[s.step])
+      .map((s) => ({ ...s, zone: nivel === 'completa' ? (marks[s.step] === 'B' ? 'boca' : 'cuerpo') : null }));
+    if (!hits.length) {
+      return finish(guide
+        ? { title: 'Así suena', lines: ['Ahora quita la ayuda y toca tú la campana de la pantalla.'], score: null }
+        : { title: 'No oí tu campana', lines: ['Cuando el aviso se ponga amarillo, toca la campana de la pantalla.'], score: 0 });
+    }
+    const entry = judgeEntry(hits[0].time, steps, entryTime, sd);
+    const score = judgePattern(hits, targets, sd);
+    const ratio = score.good / (score.total + score.extra); // golpear sin parar no sirve
+    const title = {
+      bien: '¡Entraste en el 1!',
+      antes: 'Entraste antes de tiempo',
+      tarde: 'Entraste una vuelta tarde',
+      cruzado: 'Entraste en el 5, no en el 1',
+      fuera: `Entraste en el ${Math.floor((entry.step ?? 0) / 2) + 1}, no en el 1`,
+    }[entry.kind];
+    const lines = [`Acertaste ${score.good} de ${score.total} golpes.`];
+    if (entry.kind === 'cruzado') lines.push('Eso es cruzarse: ibas media vuelta corrido. Espera al siguiente 1.');
+    else if (entry.kind === 'antes') lines.push('Cuenta completo «5, 6, 7, 8» antes del primer golpe.');
+    else if (score.good >= 4 && Math.abs(score.drift) > 0.03) {
+      lines.push(score.drift > 0 ? `Vas un poquito atrasado (${ms(score.drift)} ms).` : `Vas un poquito adelantado (${ms(score.drift)} ms). No corras.`);
+    } else if (ratio < 0.6) lines.push('Baja la velocidad con el botón − y repite. Lento también es música.');
+    // Sin entrar en el 1 no se aprueba, aunque el resto salga parejo.
+    const score100 = Math.round(ratio * 100);
+    return finish({ title, lines, score: entry.kind === 'bien' ? score100 : Math.min(score100, 60) });
+  }
+
+  return {
+    hit(zone, time) {
+      hits.push({ zone, time });
+    },
+    start: () => engine.start({
+      source(cycle, step) {
+        if (cycle >= plan.length) return [];
+        const { section, i } = plan[cycle];
+        const events = piece.source(cycle, step, section);
+        const next = plan[cycle + 1]?.section;
+        const add = (sound, channel, gain) => events.push({ sound, channel, gain });
+        // Cuatro clics de aviso antes de cada entrada.
+        if (next?.play && !section.play && i === section.cycles - 1 && step >= 8 && step % 2 === 0) add('pulso', 'pulso', 1);
+        if (guide && section.play && marks[step]) add(marks[step] === 'B' ? 'boca' : 'cuerpo', 'campana', marks[step] === 'B' ? 1 : 0.75);
+        return events;
+      },
+      onStep({ cycle, step }) {
+        // Una corchea extra al final para recibir el último golpe.
+        if (cycle >= plan.length) {
+          if (cycle > plan.length || step >= 1) end();
+          return;
+        }
+        ui.showStep(step);
+        const { section, i } = plan[cycle];
+        const next = plan[cycle + 1]?.section;
+        const last = i === section.cycles - 1;
+        const beat = Math.floor(step / 2) + 1;
+        if (section.play) {
+          const out = next && !next.play && last && step >= 8;
+          ui.status(out ? 'Ya casi paras' : `${section.name}: ¡toca!`, !out);
+          if (guide && marks[step]) ui.flash(marks[step] === 'B' ? 'boca' : 'cuerpo');
+        } else if (last && next?.play) {
+          ui.status(step >= 8 ? `Prepárate: ${beat}` : `${section.name}: ya viene tu entrada`, step >= 8);
+        } else ui.status(`${section.name}: solo escucha`);
+      },
+    }),
+  };
+}

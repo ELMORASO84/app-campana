@@ -166,3 +166,64 @@ nav a[aria-current] { color: var(--papel); border-color: var(--boca); }
   .row { grid-template-columns: 52px repeat(8, 1fr); } .controls { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .now .dot { transform: none; } }
+
+/* Aprender */
+h3 { font-size: 1rem; margin: 22px 0 8px; }
+.hero { padding: 18px; border-radius: 16px; background: var(--papel); color: var(--hondo); }
+.hero h2 { margin: 2px 0 6px; font-size: 1.35rem; }
+.hero p { margin: 0 0 14px; }
+.hero small { font-weight: 700; font-size: .88rem; }
+.big, .hero a { display: grid; place-items: center; width: 100%; min-height: 58px; margin: 0; border: 0; border-radius: 14px; background: var(--boca); color: var(--hondo); font-weight: 800; font-size: 1.1rem; text-decoration: none; }
+.hero a + a { background: none; min-height: 44px; font-size: .95rem; margin-top: 4px; text-decoration: underline; }
+.list > a, .list > div, .mod { display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 10px 0; border-top: 1px solid var(--linea); color: var(--papel); text-decoration: none; }
+.list span, .mod span { flex: 1; min-width: 0; font-weight: 700; line-height: 1.25; }
+.list small, .mod small { display: block; font-weight: 400; font-size: .86rem; color: var(--suave); }
+.list b, .mod b { flex: none; min-width: 52px; text-align: center; font: 400 1.05rem/1 var(--titulo); color: var(--suave); }
+.list b.ok, .mod b.ok { color: var(--boca); }
+.list b.low, .mod b.low { color: var(--cuerpo); }
+.mod i { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--hondo); font: 400 1.25rem/1 var(--titulo); }
+.mod.ok i { background: var(--boca); color: var(--hondo); }
+#path { margin-top: 18px; }
+.warn { margin: 14px 0; padding: 14px 16px; border-radius: 12px; background: var(--cuerpo); color: var(--hondo); }
+.warn p { margin: 0 0 12px; }
+.warn a { display: grid; place-items: center; min-height: 48px; border-radius: 12px; background: var(--hondo); color: var(--papel); font-weight: 700; text-decoration: none; padding: 0 12px; text-align: center; }
+.back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--suave); text-decoration: none; }
+.back::before { content: "‹"; font-size: 1.6rem; line-height: 1; margin-right: 8px; }
+#jugar h2, #modulo h2, #canciones > h2:first-child { margin-top: 4px; font-size: 1.35rem; }
+#g-text { margin: 0 0 14px; }
+#g-start { margin-bottom: 14px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.choices button { min-height: 92px; padding: 12px; border-radius: 14px; border: 2px solid var(--linea); background: var(--alto); text-align: left; font-weight: 800; font-size: 1.1rem; line-height: 1.2; }
+.choices button small { display: block; margin-top: 4px; font-weight: 400; font-size: .88rem; color: var(--suave); }
+.choices button.right { background: var(--boca); border-color: var(--boca); color: var(--hondo); }
+.choices button.wrong { border-color: var(--cuerpo); }
+.choices button.right small { color: var(--hondo); }
+.choices .wide { grid-column: 1 / -1; min-height: 54px; text-align: center; font-size: 1rem; background: none; }
+.choices .next { background: var(--papel); border-color: var(--papel); color: var(--hondo); }
+.grade { display: flex; align-items: baseline; gap: 10px; }
+.grade b { font: 400 2.2rem/1 var(--titulo); }
+.result .actions { display: grid; gap: 8px; margin-top: 14px; }
+.result .actions > * { display: grid; place-items: center; min-height: 48px; border: 2px solid var(--hondo); border-radius: 12px; background: none; color: var(--hondo); font-weight: 700; text-decoration: none; padding: 0 12px; text-align: center; }
+.result .actions > :first-child { background: var(--hondo); color: var(--papel); }
+.more { border-top: 1px solid var(--linea); }
+.more summary { min-height: 54px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.more .mixer { margin-top: 16px; }
+
+/* Canciones */
+.paste { display: flex; gap: 8px; }
+.paste input { flex: 1; min-width: 0; min-height: 50px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--linea); background: var(--hondo); }
+.paste input::placeholder { color: var(--suave); }
+.paste button { min-height: 50px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--boca); color: var(--hondo); font-weight: 700; }
+#my-songs { margin-top: 14px; }
+.ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.ideas a { display: grid; align-items: center; min-height: 44px; padding: 4px 14px; border: 1.5px solid var(--linea); border-radius: 22px; color: var(--papel); text-decoration: none; font-size: .92rem; font-weight: 600; line-height: 1.2; }
+.frame { aspect-ratio: 16 / 9; background: var(--hondo); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+.frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+.tap { min-height: 150px; font: 400 1.6rem/1.2 var(--titulo); touch-action: manipulation; user-select: none; -webkit-user-select: none; align-content: center; margin-bottom: 20px; }
+.tap small { font: 600 .95rem Figtree, sans-serif; }
+.tap.on { background: var(--papel); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 16px; }
+.pair button { min-height: 54px; padding: 8px 10px; border: 1.5px solid var(--linea); border-radius: 12px; background: none; font-weight: 700; font-size: .92rem; line-height: 1.2; }
+#video .fine a { color: var(--papel); }
+.toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 12px 18px; border-radius: 12px; background: var(--papel); color: var(--hondo); font-weight: 700; z-index: 9; box-shadow: 0 6px 24px #0008; }
+nav a { font-size: .9rem; }
