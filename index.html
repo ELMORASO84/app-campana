@@ -66,6 +66,7 @@
     </section>
 
     <section id="canciones" class="view" aria-label="Canciones" hidden>
+      <a class="big live-door" href="#canciones/escucha">Modo escucha<small>Pon música: la app la oye, encuentra el 1 y toca contigo</small></a>
       <div id="mine" hidden>
         <h2>Mis canciones</h2>
         <div id="my-songs" class="list"></div>
@@ -76,13 +77,45 @@
       <div id="song-list" class="list"></div>
       <h2>Con tu canción favorita</h2>
       <p>La app escucha la canción, encuentra el ritmo y el 1, y toca la campana encima. Tú no marcas nada.</p>
-      <label class="big file">Escoger una canción del celular<input id="f-pick" type="file" accept="audio/*"></label>
+      <label class="big file">Escoger una canción del celular<input id="f-pick" class="pick" type="file" accept="audio/*"></label>
       <form id="v-form" class="paste">
         <input id="v-url" type="text" inputmode="url" autocomplete="off" placeholder="O pega un enlace de YouTube" aria-label="Enlace de YouTube">
         <button type="submit">Abrir</button>
       </form>
       <h3>Ideas para buscar</h3>
       <div id="ideas" class="ideas"></div>
+    </section>
+
+    <section id="vivo" class="view" aria-label="Modo escucha" hidden>
+      <a class="back" href="#canciones">Canciones</a>
+      <h2>Modo escucha</h2>
+      <p id="l-status" class="status" role="status"></p>
+      <div class="live-count" hidden><span id="l-count">·</span></div>
+      <div id="l-phrase" class="phrase" hidden></div>
+      <button id="l-go" class="big" type="button">Empezar a escuchar</button>
+      <p class="fine">Pon una salsa en un parlante o en otro equipo. En unos 10 segundos la app encuentra el ritmo y sigue oyendo para corregirse sola. Lo que oye no sale de tu celular.</p>
+      <p class="fine">Con audífonos también sirve, si la canción suena en un parlante: la campana y la voz van a tus audífonos. Si la canción solo suena en los audífonos, la app no la puede oír.</p>
+      <label class="switch"><input id="l-bell" type="checkbox"><span><strong>Que suene la campana</strong><br>Apágala para tocar tú o para bailar</span></label>
+      <label class="switch"><input id="l-voice" type="checkbox"><span><strong>Voz que dice «uno» y «cinco»</strong><br>Los tiempos fuertes, durante toda la canción</span></label>
+      <div id="l-tools" hidden>
+        <button id="l-one" class="big" type="button">El 1 es ¡ahora!</button>
+        <div class="pair">
+          <button type="button" data-live-shift="1">Va atrasado: +1</button>
+          <button type="button" data-live-shift="-1">Va adelantado: −1</button>
+        </div>
+        <div class="pair">
+          <button type="button" data-live-nudge="0.03">Suena tarde: adelantarla un poquito</button>
+          <button type="button" data-live-nudge="-0.03">Suena temprano: atrasarla un poquito</button>
+        </div>
+        <button id="l-again" class="big soft" type="button">Buscar el 1 de nuevo</button>
+        <p class="fine">Velocidad: <strong id="l-bpm"></strong></p>
+      </div>
+      <fieldset class="seg wide">
+        <legend>¿Qué vas a tocar?</legend>
+        <label><input type="radio" name="l-nivel" value="boca"><span>Solo boca</span></label>
+        <label><input type="radio" name="l-nivel" value="completa"><span>Patrón actual</span></label>
+        <label><input type="radio" name="l-nivel" value="antigua"><span>Forma antigua</span></label>
+      </fieldset>
     </section>
 
     <section id="video" class="view" aria-label="Tu canción" hidden>
@@ -92,6 +125,15 @@
       <div id="v-phrase" class="phrase" hidden></div>
       <div id="v-timeline" class="timeline" role="img"></div>
       <button id="v-save" class="big soft" type="button">Guardar en Mis canciones</button>
+      <details id="v-change" class="change">
+        <summary class="big soft">Cambiar de canción</summary>
+        <label class="big file">Escoger una canción del celular<input class="pick" type="file" accept="audio/*"></label>
+        <form class="paste">
+          <input type="text" inputmode="url" autocomplete="off" placeholder="O pega un enlace de YouTube" aria-label="Enlace de YouTube">
+          <button type="submit">Abrir</button>
+        </form>
+        <div id="v-others" class="list"></div>
+      </details>
       <div id="v-listen">
         <p id="v-listen-text"></p>
         <button id="v-hear" class="big" type="button">Escuchar la canción</button>
@@ -283,6 +325,11 @@
         </ol>
         <p>En un grupo, una sola campana de mano a la vez. Si ya hay alguien tocándola, espera tu turno.</p>
         <a class="go" href="#aprender/coro">Practicar la entrada</a>
+      </details>
+      <details>
+        <summary>Usar el modo escucha</summary>
+        <p>Pon una salsa en un parlante o en otro equipo. En <a href="#canciones/escucha">Modo escucha</a>, toca «Empezar a escuchar»: la app encuentra el ritmo y el 1, y suena la campana y la voz. Sigue oyendo para corregirse sola, y si duda se calla.</p>
+        <p>Si quieres puedes bloquear el celular. Si en el tuyo se calla al bloquearlo, deja la pantalla prendida: la app no la deja apagarse sola.</p>
       </details>
       <details>
         <summary>Usar tu canción favorita</summary>

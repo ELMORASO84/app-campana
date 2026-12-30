@@ -18,6 +18,7 @@ export class Engine {
   offset = 0; // ajuste de retraso medido por el usuario, en segundos
   log = []; // pasos programados: { cycle, step, time }
 
+  output; // lo que la app saca al parlante
   #ctx; #voices; #buffers = {}; #channels = {}; #hits; #timer; #next; #cycle; #step; #source; #onStep; #seen; #frame; #live = new Set();
 
   async unlock() {
@@ -33,6 +34,7 @@ export class Engine {
       const master = ctx.createGain();
       master.gain.value = 0.65; // el compresor de Chrome sube el nivel; esto evita que sature
       out.connect(master).connect(ctx.destination);
+      this.output = master;
       for (const [name, level] of Object.entries(LEVELS)) {
         const trim = ctx.createGain();
         trim.gain.value = level;
@@ -93,6 +95,10 @@ export class Engine {
   // Suena un evento en un instante futuro del reloj de audio.
   playAt({ sound, gain, channel, note }, time) {
     this.#play(sound, gain, time, this.#channels[channel], note);
+  }
+
+  get voicesReady() {
+    return this.#voices;
   }
 
   get ctx() {
