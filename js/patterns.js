@@ -35,6 +35,16 @@ export const PATTERNS = {
   pulso: grid('1.p.p.p. | p.p.p.p.'),
 };
 
+// Vueltas adornadas, en 2-3. Todas dejan quieta la primera mitad y vuelven a caer en el 1.
+// Las armó la app para practicar, no son repiques tradicionales con nombre propio.
+export const ADORNOS = {
+  mezcla: PATTERNS.campana.antigua,
+  llamado: grid('B.c.B.cc | B.B.B.B.'),
+  remate: grid('B.c.B.cc | B.ccB.BB'),
+  corrido: grid('B.c.B.cc | B.ccBccc'),
+  conclave: grid('B.c.B.cc | B.cB.cB.'), // bocas en el 5, la «y» del 6 y el 8: el lado de tres de la clave
+};
+
 // Raíces MIDI, un acorde por compás: Do, Fa, Sol, Fa.
 const ROOTS = [36, 41, 43, 41];
 

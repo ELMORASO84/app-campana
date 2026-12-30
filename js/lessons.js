@@ -1,4 +1,4 @@
-import { STEPS, eventsAt } from './patterns.js';
+import { ADORNOS, PATTERNS, STEPS, eventsAt } from './patterns.js';
 import { judgeOnes, nearest, tolerance } from './judge.js';
 import { CORO, SONGS, VERSO, songEvents } from './songs.js';
 
@@ -31,6 +31,7 @@ export const MODULES = [
   { name: 'Siente el 1', ids: ['uno', 'largas', 'completa'] },
   { name: 'Entra en el coro', ids: ['coro', 'reto', 'vecina'] },
   { name: 'Listo para la rumba', ids: ['clave', 'rapido', 'esquina'] },
+  { name: 'Adorna tu toque', ids: ['mezcla', 'llamado', 'remate', 'corrido', 'conclave', 'libre'], about: 'adornos' },
 ];
 
 // La nota del módulo es el promedio; lo que no se ha hecho cuenta como cero.
@@ -55,6 +56,20 @@ const songPiece = (tune, nivel) => ({
   ],
   source: (c, s, section) => songEvents(tune, c, s, section, {}),
 });
+
+// Tres vueltas normales y una adornada. fill: la vuelta adornada, o null si la inventa la persona.
+const adorno = (fill, source = (c, s) => eventsAt(c, s, ['pulso', 'congas'])) => ({
+  nivel: 'completa', fill,
+  lap: (i) => (i % 4 === 3 ? fill : PATTERNS.campana.completa['2-3']),
+  sections: [
+    { name: 'Escucha', cycles: 4, bell: true },
+    { name: 'Cuenta', cycles: 1 },
+    { name: 'Tu turno', cycles: 8, play: true },
+  ].filter((s) => fill || !s.bell),
+  source,
+});
+const chorus = { channels: CORO, piano: true, melody: 'coro' };
+const withSong = (tune) => (c, s) => songEvents(tune, c, s, chorus, {});
 
 export const LESSONS = {
   voces: {
@@ -150,6 +165,36 @@ export const LESSONS = {
     type: 'perform', title: 'El examen: Esquina caliente', bpm: 130,
     text: 'Una canción movida, con el patrón actual. Si entras en el 1 y te sostienes, ya puedes tocar con otros.',
     piece: songPiece(SONGS[2], 'completa'),
+  },
+  mezcla: {
+    type: 'perform', title: 'Cambia la vuelta', bpm: 70,
+    text: 'El adorno más fácil: tres vueltas normales y una a la forma antigua, con «dos abajo» en todo. Solo cambia un golpe.',
+    piece: adorno(ADORNOS.mezcla),
+  },
+  llamado: {
+    type: 'perform', title: 'El llamado: cuatro bocas', bpm: 70,
+    text: 'En la segunda mitad de la vuelta tocas solo boca: 5, 6, 7 y 8. Sirve para avisar que viene otra parte de la canción.',
+    piece: adorno(ADORNOS.llamado),
+  },
+  remate: {
+    type: 'perform', title: 'El remate: boca, boca', bpm: 70,
+    text: 'Los dos últimos «abajo» se vuelven dos bocas seguidas, en el 8 y su «y». Te empujan de vuelta al 1.',
+    piece: adorno(ADORNOS.remate),
+  },
+  corrido: {
+    type: 'perform', title: 'El corrido: tres abajo', bpm: 70,
+    text: 'Al final de la vuelta metes un «abajo» de más: boca y tres abajo seguidos. Tócalos suaves, sin apurarte.',
+    piece: adorno(ADORNOS.corrido),
+  },
+  conclave: {
+    type: 'perform', title: 'Bocas con la clave', bpm: 60,
+    text: 'El más difícil: en la segunda mitad las bocas caen con la clave 2-3, en el 5, la «y» del 6 y el 8. En medio va un abajo: boca, abajo, boca, abajo, boca.',
+    piece: adorno(ADORNOS.conclave, (c, s) => eventsAt(c, s, ['pulso', 'congas', 'clave'], { clave: '2-3' })),
+  },
+  libre: {
+    type: 'perform', title: 'Inventa el tuyo', bpm: 75,
+    text: 'Tocas tres vueltas normales y en la cuarta adornas como quieras. La app no califica lo que inventes, solo que mantengas la vuelta y que caigas otra vez en el 1.',
+    piece: adorno(null, withSong(SONGS[0])),
   },
   reto: {
     type: 'one', title: 'Halla el 1 sin ayuda', bpm: 90,
