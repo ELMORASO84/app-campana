@@ -3,8 +3,8 @@
 // la app lo oye una vez por el micrófono y guarda el ritmo; marcar el paso a mano queda de respaldo.
 import { voiceAt } from './engine.js';
 import { eventsAt, lane } from './patterns.js';
-import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, fitTaps, inChorus, markOne, nextStep, shift, thin, videoId } from './grid.js';
-import { analyzeFile, analyzeInBackground, openMicrophone } from './ear.js';
+import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, extend, fitTaps, inChorus, markOne, nextStep, shift, thin, videoId } from './grid.js';
+import { analyzeFile, openLive } from './ear.js';
 import { cleanFiles, deleteFile, getFile, isFileId } from './files.js';
 import { SURE, rotate } from './listen.js';
 import { createPhrase } from './phrase.js';
@@ -66,7 +66,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     songs = JSON.parse(localStorage.getItem(STORE)) ?? {};
     cleanFiles(Object.keys(songs)).catch(() => {});
   } catch { /* sin canciones */ }
-  let song = null, player = null, clock = null, timer, frame, taps = [], mode = 'listen', mic = null, hearing = null, learned = false, cursor = 0, token = null;
+  let song = null, player = null, clock = null, timer, frame, taps = [], mode = 'listen', mic = null, hearing = null, cursor = 0, token = null;
 
   const store = () => {
     // Lo que ya tiene ritmo se guarda solo, para no perder lo escuchado.
@@ -97,9 +97,9 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     $('v-tools').hidden = marking;
     $('v-listen-text').textContent = file
       ? 'La app va a escuchar el archivo para encontrar el ritmo y el 1.'
-      : 'Solo esta vez, quita los audífonos y sube el volumen: la app escucha el video por el micrófono. Después ya se acuerda.';
-    $('v-hear').textContent = mic ? 'Empezar a tocar ya' : 'Escuchar la canción';
-    $('v-hear').hidden = !!mic && !learned;
+      : 'Solo esta vez, quita los audífonos, sube el volumen y deja sonar la canción completa. A los 25 segundos la app empieza a tocar, y sigue oyendo para corregirse. Después ya se acuerda.';
+    $('v-hear').hidden = !!mic;
+    $('v-hearing').hidden = !mic || marking;
     $('v-by-hand').hidden = !!mic;
     $('v-count').textContent = `Faltan ${Math.max(0, MIN_TAPS + 4 - taps.length)} toques`;
     $('v-auto').hidden = !song.auto;
@@ -109,7 +109,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
       $('v-sure').textContent = doubt
         ? 'Encontré el ritmo, pero no estoy segura de dónde va el 1. Oye si la campana encaja; si se siente corrida, prueba otra.'
         : 'Encontré el ritmo y el 1. Si aun así la campana se siente corrida, prueba otra.';
-      if (song.until) {
+      if (song.until && !mic) {
         const s = Math.round(song.until);
         $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, ábrela en «Ajustar» y escúchala completa.`;
       }
@@ -325,77 +325,103 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     mic = null;
   }
 
+  // Deja de oír y conserva lo aprendido.
+  function finish(text) {
+    stopMic();
+    render();
+    if (mode === 'ready') toast('Guardada en Mis canciones');
+    status(text ?? 'Falta que la app la escuche');
+  }
+
+  // Lo nuevo reemplaza lo anterior, salvo que la persona haya insistido con su 1.
+  function improve(found, total) {
+    const first = !song.auto || mode !== 'ready';
+    const end = found.anchors.at(-1).t;
+    if (first) { learn(found, true); return; }
+    song.sure = found.sure;
+    song.until = total && end > total - 25 ? null : end;
+    song.auto = { anchors: thin(found.anchors), options: found.options.slice(0, 8), choice: 0 };
+    if (!song.insist && song.heard) song.anchors = song.auto.anchors;
+    store();
+  }
+
   async function hearVideo() {
     const mine = token;
     if (!clock) { toast('Espera a que cargue el video'); return; }
     await engine.unlock();
     engine.silence();
+    engine.setMix({});
     mode = 'listen';
+    // samples: diferencia entre el reloj del video y el del audio. Si salta (anuncio, internet lento,
+    // la persona movió el video) lo que sigue ya no pega con lo anterior.
+    let samples = [], since = null, next = LISTEN, quiet = 0, ended = false, delay = null;
     try {
-      mic = await openMicrophone(engine.ctx);
+      mic = await openLive(engine.ctx, engine.output, {
+        whole: () => since !== null && (ended || engine.now - since >= next),
+        onEnd: () => finish('El celular apagó el micrófono.'),
+        onHeard(heard, end) {
+          if (token !== mine || !mic) return;
+          if (heard.delay !== null) delay = heard.delay;
+          // El micrófono oye un sonido programado después de «delay»; parte de eso es la salida.
+          const input = delay === null ? 0.04 : Math.max(0, delay - engine.latency);
+          quiet = heard.level < 0.003 || heard.alone ? quiet + 1 : 0;
+          if (heard.found && samples.length) {
+            const mid = median(samples);
+            const total = player.getDuration?.() ?? 0;
+            // Lo que se oyó antes de que arrancara el video no cuenta.
+            const from = since + mid;
+            const anchors = heard.found.anchors.map((a) => ({ ...a, t: a.t + end - input + mid })).filter((a) => a.t > from - 1 && (!total || a.t < total));
+            if (anchors.length > 2) improve({ ...heard.found, anchors }, total);
+          }
+          if (heard.tail && samples.length && mode === 'ready' && song.heard) {
+          const t = heard.tail.t + end - input + median(samples);
+          if (t > song.anchors.at(-1).t) song.anchors = extend(song.anchors, { ...heard.tail, t });
+        }
+        if (since !== null && engine.now - since >= next) next = (engine.now - since) * 1.15 + 6;
+          if (ended) finish('¡Lista! La aprendí completa');
+          else if (mode === 'ready' && quiet >= 3) finish('¡Lista! Ya puedes usar audífonos');
+        },
+      });
     } catch (error) {
       console.error(error);
       status(error.name === 'NotAllowedError' ? 'La app necesita permiso para usar el micrófono.' : 'No pude usar el micrófono.');
       return;
     }
     if (token !== mine) { stopMic(); return; }
-    learned = false;
     render();
     player.setPlaybackRate(1);
     document.querySelector('[name=v-rate][value="1"]').checked = true;
     player.playVideo?.();
-    // Diferencia entre el reloj del video y el del audio. Si salta (anuncio, internet lento,
-    // la persona movió el video) se empieza a oír de nuevo.
-    let samples = [], found = null, busy = false, nextTry = LISTEN, quiet = 0;
-    hearing = setInterval(async () => {
+    hearing = setInterval(() => {
+      if (ended) return;
       const state = player.getPlayerState();
-      const stopped = state === 0 || state === 2;
-      const heard = samples.length ? mic.seconds : 0;
-      const done = found && (stopped || mic.finish);
-      if (!done && state !== 1) {
+      if (mode === 'ready') {
+        if (state === 0) { ended = true; return; } // el próximo pedazo trae el análisis final
+        if (state === 2) { finish('Dale ▶ al video'); return; }
+      }
+      if (state !== 1) {
+        if (mode !== 'ready') { since = null; samples = []; status('Dale ▶ al video para que lo escuche', true); }
+        return;
+      }
+      const offset = clock.at(performance.now()) - engine.now;
+      if (!Number.isFinite(offset)) return;
+      if (samples.length && Math.abs(offset - median(samples)) > 0.25) {
+        if (mode === 'ready') { finish('El video se movió. Sigo con lo que ya aprendí.'); return; }
+        since = null;
+      }
+      if (since === null) {
         samples = [];
-        status(found ? 'Sigue sonando y la aprendo mejor' : 'Dale ▶ al video para que lo escuche', true);
+        mic.restart();
+        since = engine.now;
+        next = LISTEN;
         return;
       }
-      if (!done) {
-        const offset = clock.at(performance.now()) - engine.now;
-        if (!Number.isFinite(offset)) return;
-        if (!samples.length || Math.abs(offset - median(samples)) > 0.25) {
-          samples = [];
-          mic.begin();
-          nextTry = LISTEN;
-        }
-        samples.push(offset);
-        quiet = mic.level < 0.003 ? quiet + 1 : 0;
-        if (quiet > 8) status('Casi no oigo la canción. Quita los audífonos y sube el volumen.', true);
-        else if (found) status('¡Ya encontré el ritmo! Déjala sonar completa para aprenderla toda', true);
-        else if (heard >= LISTEN + 5) status('Todavía no le encuentro el ritmo. Sigo escuchando…', true);
-        else {
-          const left = Math.max(1, Math.ceil(LISTEN - heard));
-          status(`Escuchando… ${left === 1 ? 'falta 1 segundo' : `faltan ${left} segundos`}`, true);
-        }
-      }
-      if (done) {
-        stopMic();
-        learn(found, true);
-        status('¡Lista! Ya puedes ponerte los audífonos');
-        toast('Guardada en Mis canciones');
-        return;
-      }
-      if (busy || heard < nextTry) return;
-      busy = true;
-      nextTry = heard + 20;
-      const current = mic, start = mic.start, mid = median(samples);
-      // El micrófono oye un sonido programado después de «delay»; parte de eso es la salida.
-      const [result, delay] = await Promise.all([
-        analyzeInBackground(mic.signal()), mic.delay(),
-      ]).catch(() => [null, null]);
-      busy = false;
-      if (mic !== current || !result) return;
-      const input = delay === null ? 0.04 : delay - engine.latency;
-      found = { ...result, anchors: result.anchors.map((a) => ({ ...a, t: a.t + start - input + mid })) };
-      learned = true;
-      render();
+      samples.push(offset);
+      if (mode === 'ready') return;
+      const left = Math.ceil(LISTEN - (engine.now - since));
+      if (quiet >= 2) status('Casi no oigo la canción. Quita los audífonos y sube el volumen.', true);
+      else if (left < -5) status('Todavía no le encuentro el ritmo. Sigo escuchando…', true);
+      else status(`Escuchando… ${left <= 1 ? 'falta 1 segundo' : `faltan ${left} segundos`}`, true);
     }, 500);
   }
 
@@ -403,8 +429,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   document.addEventListener('pointerdown', () => { if (song && player) engine.unlock().catch(() => {}); });
 
   $('v-hear').onclick = () => {
-    if (!mic) { (isFileId(song.id) ? hearFile() : hearVideo()); return; }
-    mic.finish = true;
+    if (isFileId(song.id)) hearFile(); else hearVideo();
   };
   $('v-save').onclick = () => {
     songs[song.id] = song;
@@ -412,8 +437,10 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     render();
     toast('Guardada en Mis canciones');
   };
-  $('v-relisten').onclick = () => (isFileId(song.id) ? hearFile() : hearVideo());
+  $('v-stop').onclick = () => finish('¡Lista! Ya puedes usar audífonos');
+  $('v-relisten').onclick = () => (stopMic(), isFileId(song.id) ? hearFile() : hearVideo());
   $('v-by-hand').onclick = $('v-again').onclick = () => {
+    stopMic();
     mode = 'hand';
     taps = [];
     engine.silence();

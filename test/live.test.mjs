@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RATE } from '../js/listen.js';
 import { createFollower } from '../js/follow.js';
-import { createLiveEar } from '../js/live-ear.js';
+import { createLiveEar, createSongEar } from '../js/live-ear.js';
 import { cancelEcho } from '../js/echo.js';
+import { beatAt } from '../js/grid.js';
 import { eventsAt } from '../js/patterns.js';
 import { renderSound } from '../js/synth.js';
 import { dance, noise, song } from './cancion.mjs';
@@ -107,4 +108,25 @@ test('restar el eco no daña lo que no es suyo', () => {
   assert.equal(silent.delay, null);
   const own = mic.map((_, i) => (Math.sin((i + 1) * 12.9898) * 43758.5453) % 1);
   assert.equal(cancelEcho(mic, own, 6000).delay, null); // sonaron cosas, pero con audífonos no se oyen
+});
+
+test('aprende una canción completa mientras toca encima, y mejora lo que sabía', () => {
+  const { signal, ones } = song({ index: 0, bpm: 176, cycles: 16, drift: 0.05 });
+  const ear = createSongEar(), own = new Float32Array(signal.length), mic = Float32Array.from(signal);
+  // La app suena encima desde la mitad.
+  ones.slice(8).forEach((t) => bell.boca.forEach((x, i) => {
+    const p = Math.round(t * RATE) + i;
+    if (p < mic.length) { mic[p] += x; own[p - Math.round(DELAY * RATE)] += x; }
+  }));
+  const error = (found, end) => Math.max(...ones.map((t) => Math.abs((((beatAt(found.anchors, t - end) + 4) % 8) - 4) * 340)));
+  let early, late, delay = null;
+  const size = 2 * RATE, chunks = Math.floor(mic.length / size);
+  for (let i = 0; i < chunks; i++) {
+    const heard = ear.push(mic.slice(i * size, (i + 1) * size), own.slice(i * size, (i + 1) * size), i === 11 || i === chunks - 1);
+    delay = heard.delay ?? delay;
+    if (i === 11) early = error(heard.found, 2 * (i + 1));
+    if (i === chunks - 1) late = error(heard.found, 2 * (i + 1));
+  }
+  assert.ok(Math.abs(delay - DELAY) < 0.003);
+  assert.ok(late < 40 && late < early, `${early} ${late}`);
 });

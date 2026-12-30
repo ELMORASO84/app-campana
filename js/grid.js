@@ -125,3 +125,13 @@ export function thin(anchors, tol = 0.012) {
   keep.push(anchors.length - 1);
   return keep.map((i, k) => ({ ...anchors[i], T: k + 1 < keep.length ? pace(i, keep[k + 1]) : anchors[i].T }));
 }
+
+// Agrega al final la velocidad recién oída, sin mover de lugar el 1. Si no pega con lo que venía, no la usa.
+export function extend(anchors, { t, T, beat }) {
+  const now = beatAt(anchors, t);
+  const off = ((beat - now + 12) % 8) - 4;
+  const step = Math.round(off * 2) / 2;
+  if (Math.abs(Math.log2(T / anchors.at(-1).T)) > 0.06) return anchors;
+  const label = (((beat - step) % 8) + 8) % 8;
+  return [...anchors, { t, T, beat: label }];
+}

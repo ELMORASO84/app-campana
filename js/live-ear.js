@@ -37,3 +37,40 @@ export function createLiveEar(genre = 'salsa') {
     },
   };
 }
+
+// Oído para aprender una canción completa: guarda todo lo que ha sonado, sin el sonido de la app.
+export function createSongEar() {
+  let mic = new Float32Array(0), own = new Float32Array(0);
+  let recent = new Float32Array(0);
+  const parts = [];
+  return {
+    push(newMic, newOwn, whole) {
+      mic = last(join(mic, newMic), BLOCK);
+      own = last(join(own, newOwn), BLOCK);
+      const echo = cancelEcho(mic, own, MAX_DELAY);
+      const fresh = last(echo.signal, newMic.length);
+      parts.push(fresh);
+      const level = loudness(fresh);
+      const alone = echo.delay !== null && level < 0.3 * loudness(newMic);
+      recent = last(join(recent, fresh), WINDOW);
+      let found = null, tail = null;
+      if (!whole) {
+        // Entre un análisis completo y otro, solo la velocidad del momento.
+        tail = alone ? null : analyze(recent)?.tail ?? null;
+        if (tail) tail.t -= recent.length / RATE;
+      } else {
+        const all = new Float32Array(parts.reduce((n, a) => n + a.length, 0));
+        let p = 0;
+        for (const a of parts) { all.set(a, p); p += a.length; }
+        found = analyze(all);
+        const end = all.length / RATE;
+        if (found) {
+          // Se termina con la velocidad más reciente, para adivinar mejor lo que viene.
+          found.anchors = [...found.anchors.filter((a) => a.t < found.tail.t - 4 * a.T), found.tail]
+            .map((a) => ({ ...a, t: a.t - end })); // contados desde el final de lo oído
+        }
+      }
+      return { level, alone, found, tail, delay: echo.delay === null ? null : echo.delay / RATE };
+    },
+  };
+}

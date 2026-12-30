@@ -1,8 +1,8 @@
 // La app oye canciones hechas por ella misma, de las que se sabe dónde cae cada 1.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATE, SURE, analyze, chirp, createReducer, findDelay, rotate } from '../js/listen.js';
-import { beatAt, thin } from '../js/grid.js';
+import { RATE, SURE, analyze, createReducer, rotate } from '../js/listen.js';
+import { beatAt, extend, thin } from '../js/grid.js';
 import { noise, song } from './cancion.mjs';
 
 // Milisegundos entre cada 1 verdadero y el 1 que marcó la app.
@@ -35,14 +35,6 @@ test('no inventa un ritmo donde no hay salsa', () => {
   assert.equal(analyze(kick), null);
 });
 
-test('mide el retraso del celular con los silbidos, y dice cuando no los oye', () => {
-  const rate = 24000, random = noise(3), wave = chirp(rate);
-  const raw = new Float32Array(rate * 3).map(() => (random() - 0.5) * 0.3);
-  assert.equal(findDelay(raw, rate, 10, [10.7, 11.15, 11.6]), null);
-  for (const t of [0.7, 1.15, 1.6]) wave.forEach((x, i) => { raw[Math.round((t + 0.187) * rate) + i] += x * 0.15; });
-  assert.ok(Math.abs(findDelay(raw, rate, 10, [10.7, 11.15, 11.6]) - 0.187) < 0.002);
-});
-
 test('reduce el sonido sin perder el tiempo entre pedazos', () => {
   const reduce = createReducer(48000), out = [];
   for (let i = 0; i < 100; i++) reduce(new Float32Array(2048).fill(1), out);
@@ -60,4 +52,13 @@ test('guarda pocas anclas sin perder precisión, y rota en corcheas', () => {
   }
   assert.equal(((rotate(anchors, 2)[0].beat - anchors[0].beat) + 8) % 1, 0);
   assert.notEqual(rotate(anchors, 2)[0].beat, anchors[0].beat);
+});
+
+test('sigue la velocidad del momento sin mover el 1', () => {
+  const anchors = [{ t: 0, T: 0.33, beat: 0 }, { t: 2.64, T: 0.33, beat: 0 }];
+  // Llega 40 ms tarde y con otro 1: se toma el tiempo, no el 1.
+  const more = extend(anchors, { t: 5.32, T: 0.335, beat: 4 });
+  assert.equal(more.length, 3);
+  assert.ok(Math.abs(beatAt(more, 5.32)) < 0.01 && Math.abs(beatAt(more, 5.32 + 0.335) - 1) < 0.01);
+  assert.equal(extend(anchors, { t: 5.32, T: 0.4, beat: 0 }), anchors);
 });
