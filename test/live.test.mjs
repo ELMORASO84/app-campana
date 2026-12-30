@@ -124,8 +124,8 @@ test('aprende una canción completa mientras toca encima, y mejora lo que sabía
   for (let i = 0; i < chunks; i++) {
     const heard = ear.push(mic.slice(i * size, (i + 1) * size), own.slice(i * size, (i + 1) * size), i === 11 || i === chunks - 1);
     delay = heard.delay ?? delay;
-    if (i === 11) early = error(heard.found, 2 * (i + 1));
-    if (i === chunks - 1) late = error(heard.found, 2 * (i + 1));
+    if (i === 11) early = error(heard.found.all.salsa, 2 * (i + 1));
+    if (i === chunks - 1) late = error(heard.found.all.salsa, 2 * (i + 1));
   }
   assert.ok(Math.abs(delay - DELAY) < 0.003);
   assert.ok(late < 40 && late < early, `${early} ${late}`);

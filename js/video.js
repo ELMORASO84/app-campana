@@ -6,7 +6,7 @@ import { eventsAt, lane } from './patterns.js';
 import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, extend, fitTaps, inChorus, markOne, nextStep, shift, thin, videoId } from './grid.js';
 import { analyzeFile, openLive } from './ear.js';
 import { cleanFiles, deleteFile, getFile, isFileId } from './files.js';
-import { SURE, rotate } from './listen.js';
+import { GENRES, rotate } from './listen.js';
 import { createPhrase } from './phrase.js';
 import { bellLabel, createTimeline } from './timeline.js';
 
@@ -73,6 +73,10 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     if (song && (song.anchors.length || songs[song.id])) songs[song.id] = song;
     try { localStorage.setItem(STORE, JSON.stringify(songs)); } catch { /* modo privado */ }
   };
+  // En bachata y merengue la campana marca el paso, salvo que se escoja un patrón de salsa.
+  const dance = () => !!song.genre && song.genre !== 'salsa';
+  const stepping = () => dance() && prefs.paso !== false;
+  const level = () => (stepping() ? song.genre : prefs.nivel);
   // Solo descansa en el verso si la persona lo pidió y ya marcó algún coro.
   const byChorus = () => prefs.parte === 'coro' && song.marks.length > 0;
   const playing = () => player?.getPlayerState?.() === 1;
@@ -105,23 +109,28 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     $('v-auto').hidden = !song.auto;
     $('v-share').hidden = $('v-web').hidden = file;
     if (song.auto) {
-      const doubt = song.sure.uno < SURE.uno || song.sure.lado < SURE.lado;
+      const { sure: enough, half } = GENRES[song.genre];
+      const doubt = song.sure.uno < enough.uno || song.sure.lado < enough.lado;
       $('v-sure').textContent = doubt
         ? 'Encontré el ritmo, pero no estoy segura de dónde va el 1. Oye si la campana encaja; si se siente corrida, prueba otra.'
-        : 'Encontré el ritmo y el 1. Si aun así la campana se siente corrida, prueba otra.';
+        : `Encontré el ritmo y el 1. Si aun así la campana se siente corrida, prueba otra.${half ? ' En este ritmo el 1 y el 5 suenan casi igual: si la voz los dice al revés, prueba otra una vez.' : ''}`;
       if (song.until && !mic) {
         const s = Math.round(song.until);
         $('v-sure').textContent += ` La escuché hasta el minuto ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}; de ahí en adelante se puede correr. Para que quede bien, ábrela en «Ajustar» y escúchala completa.`;
       }
     }
-    const bell = lane('campana', { nivel: prefs.nivel, clave: song.clave || '2-3' });
+    $('v-genero').hidden = !song.auto;
+    document.querySelectorAll('[name=v-genero]').forEach((i) => { i.checked = i.value === (song.genre ?? 'salsa'); i.disabled = !!song.all && !song.all[i.value]; });
+    $('v-paso').hidden = !dance();
+    const bell = lane('campana', { nivel: level(), clave: song.clave || '2-3' });
     const rows = [{ name: 'Campana', marks: bell }];
     if (song.clave) rows.push({ name: 'Clave', marks: lane('clave', { clave: song.clave }) });
     timeline.draw(rows, bellLabel(bell));
-    document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.checked = i.value === prefs.nivel; });
-    phrase.draw(!marking && prefs.nivel !== 'boca' ? bell : null);
+    document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.checked = i.value === (stepping() ? 'paso' : prefs.nivel); });
+    const words = !stepping() && prefs.nivel !== 'boca';
+    phrase.draw(!marking && words ? bell : null);
     // Los 8 tiempos solo hacen falta para comparar con la clave o tocar solo boca.
-    $('v-timeline').hidden = marking || (prefs.nivel !== 'boca' && !song.clave);
+    $('v-timeline').hidden = marking || (words && !song.clave);
     document.querySelectorAll('[name=v-clave]').forEach((i) => { i.checked = i.value === song.clave; });
     document.querySelectorAll('[name=v-parte]').forEach((i) => { i.checked = i.value === prefs.parte; });
     $('v-coros').hidden = prefs.parte !== 'coro';
@@ -163,7 +172,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
       if (song.clave) channels.push('clave');
       const when = engine.now + (time - v) / clock.rate - late;
       if (when < engine.now) continue;
-      for (const e of [...eventsAt(0, step, channels, { nivel: prefs.nivel, clave: song.clave || '2-3' }), ...(prefs.voz ? voiceAt(step) : [])]) engine.playAt(e, when);
+      for (const e of [...eventsAt(0, step, channels, { nivel: level(), clave: song.clave || '2-3' }), ...(prefs.voz ? voiceAt(step) : [])]) engine.playAt(e, when);
     }
   }
 
@@ -237,7 +246,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   async function open(next) {
     close();
     const mine = (token = {});
-    song = { marks: [], anchors: [], clave: '', title: '', ...next };
+    song = { marks: [], anchors: [], clave: '', title: '', genre: 'salsa', ...next };
     mode = song.anchors.length ? 'ready' : 'listen';
     taps = [];
     const file = isFileId(song.id);
@@ -270,13 +279,15 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   let reviewing;
   function review() {
     clearTimeout(reviewing);
-    if (!song.auto || song.insist || song.sure.uno < SURE.uno * 1.4 || song.sure.lado < SURE.lado) return;
+    if (!song.auto || song.insist || song.sure.uno < GENRES[song.genre].sure.uno * 1.4 || song.sure.lado < GENRES[song.genre].sure.lado) return;
     const mine = token;
     reviewing = setTimeout(() => {
       if (token !== mine || mode !== 'ready') return;
       const t = clock?.at(performance.now()) ?? 0;
-      const gap = Math.abs(((beatAt(song.anchors, t) - beatAt(song.auto.anchors, t) + 12) % 8) - 4);
-      if (gap < 0.3 || gap > 7.7) return;
+      // En bachata y merengue no se discute el cambio del 1 por el 5.
+      const turn = GENRES[song.genre].half ? 4 : 8;
+      const gap = Math.abs(((beatAt(song.anchors, t) - beatAt(song.auto.anchors, t) + 8 + turn / 2) % turn) - turn / 2);
+      if (gap < 0.3) return;
       Object.assign(song, { heard: true, insist: true });
       song.auto.choice = 0;
       update({ anchors: song.auto.anchors });
@@ -285,14 +296,23 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   }
 
   // ---- Escuchar ----
-  function learn(found, byMic) {
-    song.auto = { anchors: thin(found.anchors), options: found.options.slice(0, 8), choice: 0 };
-    song.sure = found.sure;
-    song.insist = false;
-    song.heard = true;
-    const end = found.anchors.at(-1).t, total = player.getDuration?.() ?? 0;
+  // found: { genre, all }. Guarda los tres ritmos para poder cambiar sin volver a oír.
+  function remember({ genre, all }, byMic) {
+    song.all = Object.fromEntries(Object.entries(all).map(([name, one]) => [name, one && {
+      anchors: thin(one.anchors), options: one.options.slice(0, 8), sure: one.sure,
+    }]));
+    use(song.picked && song.all[song.genre] ? song.genre : genre);
+    const end = song.auto.anchors.at(-1).t, total = player.getDuration?.() ?? 0;
     song.until = byMic && !(total && end > total - 25) ? end : null;
+  }
+  function use(genre) {
+    const { anchors, options, sure } = song.all[genre];
+    Object.assign(song, { genre, sure, heard: true, auto: { anchors, options, choice: 0 } });
+  }
+  function learn(found, byMic) {
+    song.insist = false;
     song.clave = '';
+    remember(found, byMic);
     mode = 'ready';
     update({ anchors: song.auto.anchors });
   }
@@ -310,7 +330,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
       if (found) {
         learn(found);
         status('¡Lista! Dale ▶ a la canción');
-      } else status('No le encontré un ritmo de salsa a esta canción. Prueba con otra o marca el paso tú.');
+      } else status('No le encontré un ritmo parejo a esta canción. Prueba con otra o marca el paso tú.');
     } catch (error) {
       console.error(error);
       if (token === mine) status('No pude leer este archivo. Prueba con un MP3.');
@@ -334,15 +354,14 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   }
 
   // Lo nuevo reemplaza lo anterior, salvo que la persona haya insistido con su 1.
-  function improve(found, total) {
-    const first = !song.auto || mode !== 'ready';
-    const end = found.anchors.at(-1).t;
-    if (first) { learn(found, true); return; }
-    song.sure = found.sure;
-    song.until = total && end > total - 25 ? null : end;
-    song.auto = { anchors: thin(found.anchors), options: found.options.slice(0, 8), choice: 0 };
-    if (!song.insist && song.heard) song.anchors = song.auto.anchors;
+  function improve(found) {
+    if (!song.auto || mode !== 'ready') { learn(found, true); return; }
+    const { genre, heard } = song;
+    remember(found, true);
+    song.heard = heard;
+    if (!song.insist && heard) song.anchors = song.auto.anchors;
     store();
+    if (song.genre !== genre) render();
   }
 
   async function hearVideo() {
@@ -357,6 +376,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     let samples = [], since = null, next = LISTEN, quiet = 0, ended = false, delay = null;
     try {
       mic = await openLive(engine.ctx, engine.output, {
+        playing: () => song.genre,
         whole: () => since !== null && (ended || engine.now - since >= next),
         onEnd: () => finish('El celular apagó el micrófono.'),
         onHeard(heard, end) {
@@ -370,9 +390,15 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
             const total = player.getDuration?.() ?? 0;
             // Lo que se oyó antes de que arrancara el video no cuenta.
             const from = since + mid;
-            const anchors = heard.found.anchors.map((a) => ({ ...a, t: a.t + end - input + mid })).filter((a) => a.t > from - 1 && (!total || a.t < total));
-            if (anchors.length > 2) improve({ ...heard.found, anchors }, total);
+            for (const [name, one] of Object.entries(heard.found.all)) {
+            if (!one) continue;
+            one.anchors = one.anchors.map((a) => ({ ...a, t: a.t + end - input + mid })).filter((a) => a.t > from - 1 && (!total || a.t < total));
+            if (one.anchors.length < 3) heard.found.all[name] = null;
           }
+          // Al principio espera a estar segura; si no lo logra, propone lo mejor que tiene y avisa.
+          const best = heard.found.all[heard.found.genre];
+          if (best && (mode === 'ready' || ended || end - since > 55 || best.sure.uno >= GENRES[heard.found.genre].sure.uno)) improve(heard.found);
+        }
           if (heard.tail && samples.length && mode === 'ready' && song.heard) {
           const t = heard.tail.t + end - input + median(samples);
           if (t > song.anchors.at(-1).t) song.anchors = extend(song.anchors, { ...heard.tail, t });
@@ -503,7 +529,26 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     b.onclick = () => { update({ anchors: shift(song.anchors, player?.getCurrentTime?.() ?? 0, +b.dataset.shift) }); review(); };
   });
   document.querySelectorAll('[name=v-clave]').forEach((i) => { i.onchange = () => { engine.unlock(); update({ clave: i.value }); }; });
-  document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.onchange = () => { setNivel(i.value); engine.unlock(); update({}); }; });
+  document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.onchange = () => {
+    if (dance()) prefs.paso = i.value === 'paso';
+    if (i.value !== 'paso') setNivel(i.value);
+    engine.unlock();
+    update({});
+  }; });
+  document.querySelectorAll('[name=v-genero]').forEach((i) => { i.onchange = () => {
+    song.picked = true;
+    if (!song.all) {
+      // Se guardó con una versión anterior, que solo conocía la salsa.
+      if (isFileId(song.id)) { song.genre = i.value; hearFile(); return; }
+      toast('Para cambiar el ritmo, toca «Escuchar la canción otra vez» en Ajustar');
+      render();
+      return;
+    }
+    use(i.value);
+    song.insist = false;
+    engine.unlock();
+    update({ anchors: song.auto.anchors });
+  }; });
   document.querySelectorAll('[name=v-rate]').forEach((i) => { i.onchange = () => player?.setPlaybackRate?.(+i.value); });
   document.querySelectorAll('[name=v-parte]').forEach((i) => { i.onchange = () => { prefs.parte = i.value; engine.unlock(); update({}); }; });
   $('v-voice').onchange = (e) => { prefs.voz = e.target.checked; engine.unlock(); update({}); };
