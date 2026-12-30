@@ -13,6 +13,7 @@ export const FRAME = HOP / RATE;
 const LEAD = 0.03;
 // Por debajo de esto el resultado es dudoso (también medido).
 export const SURE = { uno: 0.9, lado: 0.5 };
+const SURE_HALF = { uno: 0.7, lado: 0.5 };
 
 function fftMagnitudes(re, im) {
   const n = re.length;
@@ -95,9 +96,9 @@ const at = (x, t) => {
   return i < 0 || i + 1 >= x.length ? 0 : x[i] + (x[i + 1] - x[i]) * (p - i);
 };
 
-// Velocidades posibles, de más a menos probable. La salsa va entre 125 y 250.
-function tempos(nov) {
-  const n = nov.length, max = Math.min(n - 1, Math.ceil((8 * 60) / 125 / FRAME) + 2);
+// Velocidades posibles, de más a menos probable.
+function tempos(nov, [low, high, usual]) {
+  const n = nov.length, max = Math.min(n - 1, Math.ceil((8 * 60) / low / FRAME) + 2);
   const ac = new Float32Array(max + 1);
   for (let lag = 1; lag <= max; lag++) {
     let s = 0;
@@ -105,9 +106,9 @@ function tempos(nov) {
     ac[lag] = s / (n - lag);
   }
   const score = (T) => [[0.5, 0.6], [1, 1], [2, 1], [4, 1], [8, 1]]
-    .reduce((sum, [k, w]) => sum + w * at(ac, k * T), 0) * Math.exp(-0.5 * (Math.log2(60 / T / 185) / 0.45) ** 2);
+    .reduce((sum, [k, w]) => sum + w * at(ac, k * T), 0) * Math.exp(-0.5 * (Math.log2(60 / T / usual) / 0.45) ** 2);
   const all = [];
-  for (let bpm = 125; bpm < 250; bpm += 0.25) all.push({ T: 60 / bpm, s: score(60 / bpm) });
+  for (let bpm = low; bpm < high; bpm += 0.25) all.push({ T: 60 / bpm, s: score(60 / bpm) });
   const peaks = all.filter((c, i) => c.s >= (all[i - 1]?.s ?? 0) && c.s >= (all[i + 1]?.s ?? 0)).sort((a, b) => b.s - a.s);
   const chosen = [];
   for (const c of peaks) if (chosen.every((x) => Math.abs(Math.log2(x.T / c.T)) > 0.04)) chosen.push(c);
@@ -165,7 +166,11 @@ const center = (v) => {
   const s = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0)) || 1;
   return v.map((x) => (x - m) / s);
 };
-const TEMPLATES = [
+const prepare = (bands) => bands.map((list) => list.map(({ w, v }) => ({ w, v: center(v) })));
+// bpm: de dónde a dónde puede ir la velocidad, y la más común.
+// half: los dos compases de la vuelta suenan igual, así que no se puede distinguir el 1 del 5.
+export const GENRES = {
+  salsa: { bpm: [125, 250, 185], sure: SURE, templates: prepare([
   [{ w: 1.3, v: slots('...7..9. | ...7..9.') }], // bajo anticipado
   [{ w: 1.2, v: slots('..4...99 | ..4...99') }], // tonos abiertos de la conga
   [{ w: 0.7, v: slots('9.9..9.9 | .9.9.9.9') }], // piano: a tiempo en el lado de dos, a contratiempo en el de tres
@@ -174,14 +179,28 @@ const TEMPLATES = [
     { w: 0.8, v: slots('9.9.99.9 | 9.99.9.9') }, // cáscara
     { w: 1, v: slots('9.5.9.55 | 9.559.55') }, // campana
   ],
-].map((list) => list.map(({ w, v }) => ({ w, v: center(v) })));
+]) },
+  bachata: { bpm: [95, 185, 132], half: true, sure: SURE_HALF, templates: prepare([
+    [{ w: 1.4, v: slots('9...6.6. | 9...6.6.') }], // bajo en 1, 3 y 4
+    [{ w: 1.3, v: slots('2.1.2.9. | 2.1.2.9.') }], // el golpe grave del bongó en el 4
+    [{ w: 0.5, v: slots('7.4.6.6. | 7.4.6.6.') }], // bongó y guitarra
+    [{ w: 0.8, v: slots('9.4.8.5. | 9.4.8.5.') }], // acentos agudos del bongó en 1 y 3
+  ]) },
+  merengue: { bpm: [105, 200, 148], half: true, sure: SURE_HALF, templates: prepare([
+    [{ w: 1.2, v: slots('9...7... | 9...7...') }], // bajo en 1 y 3
+    [{ w: 1.4, v: slots('3...2.99 | 3...2.99') }], // tambora: los golpes abiertos que llevan al 1
+    [{ w: 0.5, v: slots('6.4.5.55 | 6.4.5.55') }],
+    [{ w: 0.8, v: slots('8.65 8.65 | 8.65 8.65') }], // güira: larga, corta, corta
+  ]) },
+};
 
-// Parecido de una vuelta promedio (BANDS × 16) con la salsa si el 1 estuviera en r.
-function rotationScores(fold) {
+
+// Parecido de una vuelta promedio (BANDS × 16) con el género si el 1 estuviera en r.
+function rotationScores(fold, { templates, half }) {
   const bands = fold.map((f) => center([...f]));
   return Array.from({ length: 16 }, (_, r) => {
-    let s = 0;
-    TEMPLATES.forEach((list, b) => {
+    let s = half && r >= 8 ? -1e6 : 0;
+    templates.forEach((list, b) => {
       for (const { w, v } of list) for (let i = 0; i < 16; i++) s += w * v[i] * bands[b][(i + r) % 16];
     });
     return s;
@@ -191,7 +210,7 @@ function rotationScores(fold) {
 const TAIL = 14; // tiempos con los que se adivina lo que viene
 const SECTION = 16; // tiempos por tramo
 
-function sections(bands, beats) {
+function sections(bands, beats, genre) {
   const out = [];
   for (let start = 0; start + 16 <= beats.length - 1; start += SECTION) {
     const fold = bands.map(() => new Float32Array(16));
@@ -204,7 +223,7 @@ function sections(bands, beats) {
         fold[b][(2 * i + h) % 16] += m;
       });
     }
-    out.push(rotationScores(fold));
+    out.push(rotationScores(fold, genre));
   }
   return out;
 }
@@ -228,16 +247,17 @@ function bestPath(scores) {
 
 // Resultado: { bpm, anchors, options, sure: { uno, lado } } o null si no hay un ritmo claro.
 // options: corrimientos en corcheas para probar, el mejor primero.
-export function analyze(signal) {
+export function analyze(signal, name = 'salsa') {
+  const genre = GENRES[name];
   if (signal.length < RATE * 10) return null;
   const bands = onsets(signal);
   const nov = mix(bands, [1, 1, 0.8, 1]);
   let best = null;
-  for (const T of tempos(nov)) {
+  for (const T of tempos(nov, genre.bpm)) {
     const raw = trackBeats(nov, T);
-    if (raw.length < 24) continue;
+    if (raw.length < 20) continue;
     const beats = smooth(raw);
-    const scores = sections(bands, beats);
+    const scores = sections(bands, beats, genre);
     const path = bestPath(scores);
     const mean = path.reduce((s, r, i) => s + scores[i][r], 0) / path.length;
     // Qué tanto sobresalen los ataques justo en los tiempos.
@@ -252,7 +272,7 @@ export function analyze(signal) {
   options.splice(options.indexOf(0), 1);
   options.unshift(0);
   const elsewhere = Math.max(...avg.filter((_, k) => k % 8 !== 0));
-  if (avg[0] - elsewhere < 0.4) return null; // hay pulso, pero nada que se parezca a salsa
+  if (avg[0] - elsewhere < 0.4) return null; // hay pulso, pero nada que se parezca al género
   // En qué tiempo de la vuelta cae el pulso i.
   const label = (i) => (((2 * i - path[Math.min(path.length - 1, Math.floor(i / SECTION))]) % 16) + 16) % 16 / 2;
   const anchors = [];
@@ -265,7 +285,7 @@ export function analyze(signal) {
     bpm: (60 * (beats.length - 1)) / (beats.at(-1) - beats[0]),
     anchors, options,
     tail: { t: tail.t + LEAD, T: tail.T, beat: label(tail.i) },
-    sure: { uno: avg[0] - elsewhere, lado: avg[0] - avg[8] },
+    sure: { uno: avg[0] - elsewhere, lado: genre.half ? 9 : avg[0] - avg[8] },
   };
 }
 

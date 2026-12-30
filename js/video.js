@@ -257,6 +257,7 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     token = null;
     stopMic();
     clearInterval(timer);
+    clearTimeout(reviewing);
     cancelAnimationFrame(frame);
     engine.silence();
     try { player?.destroy?.(); } catch { /* el video no alcanzó a cargar */ }
@@ -264,10 +265,30 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     $('v-frame').replaceChildren();
   }
 
+  // Lo que marca la persona es una ayuda. Si la app oyó la canción y está muy segura de otro 1,
+  // a los pocos segundos lo corrige; si la persona insiste, se queda con el de ella.
+  let reviewing;
+  function review() {
+    clearTimeout(reviewing);
+    if (!song.auto || song.insist || song.sure.uno < SURE.uno * 1.4 || song.sure.lado < SURE.lado) return;
+    const mine = token;
+    reviewing = setTimeout(() => {
+      if (token !== mine || mode !== 'ready') return;
+      const t = clock?.at(performance.now()) ?? 0;
+      const gap = Math.abs(((beatAt(song.anchors, t) - beatAt(song.auto.anchors, t) + 12) % 8) - 4);
+      if (gap < 0.3 || gap > 7.7) return;
+      Object.assign(song, { heard: true, insist: true });
+      song.auto.choice = 0;
+      update({ anchors: song.auto.anchors });
+      toast('Me fijé otra vez: el 1 va aquí. Si no, márcalo de nuevo');
+    }, 10000);
+  }
+
   // ---- Escuchar ----
   function learn(found, byMic) {
     song.auto = { anchors: thin(found.anchors), options: found.options.slice(0, 8), choice: 0 };
     song.sure = found.sure;
+    song.insist = false;
     song.heard = true;
     const end = found.anchors.at(-1).t, total = player.getDuration?.() ?? 0;
     song.until = byMic && !(total && end > total - 25) ? end : null;
@@ -435,9 +456,10 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
     }
     mode = 'ready';
     // Con ritmo automático la persona prefirió empezar de cero.
-    const base = song.auto ? [] : song.anchors;
-    Object.assign(song, { auto: null, heard: false });
+    const base = song.heard ? [] : song.anchors;
+    song.heard = false;
     update({ anchors: addAnchor(base, fit) });
+    review();
   });
   $('v-tap').addEventListener('click', () => engine.unlock()); // Android solo libera el sonido al soltar
 
@@ -448,10 +470,10 @@ export function createVideo({ $, engine, prefs, toast, setNivel }) {
   };
   $('v-one').addEventListener('pointerdown', (e) => {
     const t = here(e);
-    if (!Number.isNaN(t)) update({ anchors: markOne(song.anchors, t) });
+    if (!Number.isNaN(t)) { update({ anchors: markOne(song.anchors, t) }); review(); }
   });
   document.querySelectorAll('[data-shift]').forEach((b) => {
-    b.onclick = () => update({ anchors: shift(song.anchors, player?.getCurrentTime?.() ?? 0, +b.dataset.shift) });
+    b.onclick = () => { update({ anchors: shift(song.anchors, player?.getCurrentTime?.() ?? 0, +b.dataset.shift) }); review(); };
   });
   document.querySelectorAll('[name=v-clave]').forEach((i) => { i.onchange = () => { engine.unlock(); update({ clave: i.value }); }; });
   document.querySelectorAll('[name=v-nivel]').forEach((i) => { i.onchange = () => { setNivel(i.value); engine.unlock(); update({}); }; });

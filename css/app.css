@@ -283,3 +283,5 @@ nav a { font-size: .9rem; }
 .change summary::-webkit-details-marker { display: none; }
 .change[open] summary { margin-bottom: 14px; }
 .change .list { margin-top: 14px; }
+#vivo > .seg { margin-bottom: 14px; }
+#l-five { margin-bottom: 12px; }
