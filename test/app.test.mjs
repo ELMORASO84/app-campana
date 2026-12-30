@@ -143,8 +143,23 @@ test('el patrón actual tiene un grupo corto que abre el lado de dos', () => {
   assert.equal(text('3-2'), 'B.ccB.ccB.c.B.cc');
 });
 
-test('las frases largas llevan el ritmo del patrón', async () => {
+test('el patrón sale de «boca, abajo, boca» y la vuelta, con su ritmo', async () => {
   const { phraseTimes } = await import('../js/lessons.js');
-  const steps = lane('campana', { nivel: 'completa', clave: '2-3' }).flatMap((c, i) => (c ? [i] : []));
-  assert.deepEqual(phraseTimes('BcBccBccBcc').map((t) => Math.round(t / 0.3)), steps);
+  const start = 'BcB', turn = 'ccBccBccBcB';
+  const marks = lane('campana', { nivel: 'completa', clave: '2-3' });
+  const played = phraseTimes(start + turn + turn).map((t, i) => [Math.round(t / 0.3), (start + turn + turn)[i]]);
+  const expected = Array.from({ length: 48 }, (_, i) => [i, marks[i % 16]]).filter(([, m]) => m);
+  assert.deepEqual(played, expected.slice(0, played.length));
+});
+
+test('el dibujo separa la entrada de la vuelta', async () => {
+  const { splitPattern } = await import('../js/phrase.js');
+  const show = (nivel, clave) => {
+    const { entry, loop } = splitPattern(lane('campana', { nivel, clave }));
+    const text = (g) => g.map((s) => s.mark).join('');
+    return [text(entry), ...loop.map(text)];
+  };
+  assert.deepEqual(show('completa', '2-3'), ['BcB', 'ccB', 'ccB', 'ccB', 'cB']);
+  assert.deepEqual(show('completa', '3-2'), ['BccBccBcB', 'ccB', 'ccB', 'ccB', 'cB']);
+  assert.deepEqual(show('antigua', '2-3'), ['B', 'ccB', 'ccB', 'ccB', 'ccB']);
 });

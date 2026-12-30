@@ -10,13 +10,13 @@ const grid = (text) => {
 const flip = (cells) => [...cells.slice(8), ...cells.slice(0, 8)];
 
 const clave32 = grid('x..x..x. | ..x.x...');
-// Patrón actual: un grupo corto (tan-ti) que abre el lado de dos y tres largos (tan-ti-qui).
+// Patrón actual: «boca, una abajo» al abrir el lado de dos y luego tres veces «boca, dos abajo».
 const campana23 = grid('B.c.B.cc | B.ccB.cc');
 const cascara23 = grid('x.x.xx.x | x.xx.x.x');
 
 export const PATTERNS = {
   clave: { '2-3': flip(clave32), '3-2': clave32 },
-  // B = boca (abierto), c = cuerpo (seco)
+  // B = boca (abierto), c = abajo, en el cuerpo (seco)
   campana: {
     boca: grid('B...B... | B...B...'),
     completa: { '2-3': campana23, '3-2': flip(campana23) },

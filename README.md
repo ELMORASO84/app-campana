@@ -27,6 +27,7 @@ HTML, CSS y JavaScript sin dependencias ni compilación.
 | `js/perform.js` | Tocar una pieza por secciones y calificarla |
 | `js/grid.js` | Tiempos de una grabación a partir de los toques |
 | `js/video.js` | YouTube con la campana encima |
+| `js/phrase.js` | Dibujo del patrón: entrada y vuelta |
 | `js/timeline.js` | Dibujo de los 8 tiempos |
 | `js/judge.js` | Decide si un golpe cayó a tiempo |
 | `js/updates.js` | Consulta `version.json` y aplica actualizaciones |

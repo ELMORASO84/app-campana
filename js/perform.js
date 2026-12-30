@@ -67,8 +67,8 @@ export function perform({ engine, ui, piece, guide, finish }) {
           if (cycle > plan.length || step >= 1) end();
           return;
         }
-        ui.showStep(step);
         const { section, i } = plan[cycle];
+        ui.showStep(step, !!section.play);
         const next = plan[cycle + 1]?.section;
         const last = i === section.cycles - 1;
         const beat = Math.floor(step / 2) + 1;

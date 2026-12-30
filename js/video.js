@@ -2,6 +2,7 @@
 // así que la persona marca el pulso y la app calcula el resto a partir del reloj del video.
 import { eventsAt, lane } from './patterns.js';
 import { MIN_TAPS, addAnchor, addMark, beatAt, decodeSong, encodeSong, fitTaps, inChorus, markOne, nextStep, shift, videoId } from './grid.js';
+import { createPhrase } from './phrase.js';
 import { bellLabel, createTimeline } from './timeline.js';
 
 const STORE = 'campana:canciones';
@@ -41,6 +42,7 @@ function createClock(player) {
 
 export function createVideo({ $, engine, prefs, toast }) {
   const timeline = createTimeline($('v-timeline'));
+  const phrase = createPhrase($('v-phrase'));
   let songs = {};
   try { songs = JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { /* sin canciones */ }
   let song = null, player = null, clock = null, timer, frame, taps = [], marking = true, cursor = 0, token = null;
@@ -57,13 +59,15 @@ export function createVideo({ $, engine, prefs, toast }) {
     $('v-tools').hidden = marking || !ready;
     $('v-help').textContent = marking
       ? 'Dale ▶ al video. Cuando sientas el ritmo, toca este botón con cada paso del pie, sin parar.'
-      : 'Mira si el 1 cae donde vuelve a empezar la frase. Si no, corrígelo abajo.';
+      : 'Mira si el 1 cae donde vuelve a empezar la frase. Si no, corrígelo con estos botones.';
     $('v-count').textContent = `Faltan ${Math.max(0, MIN_TAPS + 4 - taps.length)} toques`;
     const bell = lane('campana', { nivel: prefs.nivel, clave: song.clave || '2-3' });
     const rows = [{ name: 'Campana', marks: bell }];
     if (song.clave) rows.push({ name: 'Clave', marks: lane('clave', { clave: song.clave }) });
     timeline.draw(rows, bellLabel(bell));
-    $('v-timeline').hidden = marking;
+    phrase.draw(!marking && prefs.nivel !== 'boca' ? bell : null);
+    // Los 8 tiempos solo hacen falta para comparar con la clave o tocar solo boca.
+    $('v-timeline').hidden = marking || (prefs.nivel !== 'boca' && !song.clave);
     document.querySelectorAll('[name=v-clave]').forEach((i) => { i.checked = i.value === song.clave; });
     $('v-bell').checked = prefs.videoBell !== false;
     if (ready) $('v-bpm').textContent = `${Math.round(60 / song.anchors[0].T)} BPM`;
@@ -83,7 +87,7 @@ export function createVideo({ $, engine, prefs, toast }) {
 
   function schedule() {
     if (!playing()) { clock.reset(); return; }
-    if (clock.sync()) { engine.silence(); cursor = 0; }
+    if (clock.sync()) { engine.silence(); cursor = 0; phrase.reset(); }
     if (marking || !song.anchors.length) return;
     const lag = engine.latency + engine.offset;
     const v = clock.at(performance.now());
@@ -108,9 +112,12 @@ export function createVideo({ $, engine, prefs, toast }) {
     if (marking || !song?.anchors.length || !playing()) return;
     const v = clock.at(performance.now());
     if (!Number.isFinite(v)) return;
-    timeline.show(Math.floor(beatAt(song.anchors, v) * 2));
     const has = song.marks.length > 0;
     const on = !has || inChorus(song.marks, v + 0.05);
+    const step = Math.floor(beatAt(song.anchors, v) * 2);
+    timeline.show(step);
+    if (on) phrase.show(step);
+    else phrase.reset();
     const soon = !on && inChorus(song.marks, v + 8 * song.anchors[0].T);
     const text = !has ? 'Toca encima con tu campana' : on ? 'Coro: ¡toca!' : soon ? 'Prepárate: ya viene el coro' : 'Verso: solo escucha';
     if ($('v-status').textContent !== text) $('v-status').textContent = text;

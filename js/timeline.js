@@ -42,5 +42,5 @@ export const bellLabel = (marks) => {
   const beats = (mark) => marks
     .flatMap((m, i) => (m === mark ? [`${Math.floor(i / 2) + 1}${i % 2 ? ' y' : ''}`] : [])).join(', ');
   const body = beats('c');
-  return `Campana: boca en ${beats('B')}${body ? `; cuerpo en ${body}` : ''}`;
+  return `Campana: boca en ${beats('B')}${body ? `; abajo en ${body}` : ''}`;
 };

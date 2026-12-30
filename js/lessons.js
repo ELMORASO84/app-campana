@@ -58,12 +58,12 @@ const songPiece = (tune, nivel) => ({
 
 export const LESSONS = {
   voces: {
-    type: 'quiz', title: '¿Boca o cuerpo?',
+    type: 'quiz', title: '¿Boca o abajo?',
     text: 'Tu campana tiene dos sonidos. Toca cada tarjeta y óyela varias veces. Cuando los distingas, empieza.',
     question: '¿Qué parte de la campana suena?',
     options: [
       { id: 'boca', name: 'Boca', hint: 'Grave y larga: «taaan»', events: () => strokes('boca') },
-      { id: 'cuerpo', name: 'Cuerpo', hint: 'Aguda y corta: «ti»', events: () => strokes('cuerpo') },
+      { id: 'cuerpo', name: 'Abajo', hint: 'En el cuerpo: aguda y corta, «ti»', events: () => strokes('cuerpo') },
     ],
   },
   quien: {
@@ -71,7 +71,7 @@ export const LESSONS = {
     text: 'Conoce a los músicos uno por uno. Toca cada tarjeta y luego adivina cuál suena.',
     question: '¿Qué instrumento suena?',
     options: [
-      { id: 'campana', name: 'Campana', hint: 'Metálica: «tan-ti-qui»', events: () => loop(['campana']) },
+      { id: 'campana', name: 'Campana', hint: 'Metálica: boca y dos abajo', events: () => loop(['campana']) },
       { id: 'clave', name: 'Clave', hint: 'Dos palitos: 5 golpes secos', events: () => loop(['clave'], { clave: '2-3' }) },
       { id: 'congas', name: 'Congas', hint: 'Tambor: busca el «pum-pum»', events: () => loop(['congas']) },
       { id: 'bajo', name: 'Bajo', hint: 'Notas muy graves', events: () => loop(['bajo']) },
@@ -116,7 +116,7 @@ export const LESSONS = {
   },
   completa: {
     type: 'perform', title: 'El patrón actual', bpm: 60,
-    text: 'Son cuatro grupos: el primero corto y tres largos. Dilo antes de tocar: «tan-ti, tan-ti-qui, tan-ti-qui, tan-ti-qui».',
+    text: 'Empieza en el 1: boca, una abajo, boca. Luego la vuelta: dos abajo y boca, dos abajo y boca, dos abajo y boca, una abajo y boca. Repítela sin parar.',
     piece: {
       nivel: 'completa',
       sections: [{ name: 'Cuenta', cycles: 1 }, { name: 'Tu turno', cycles: 4, play: true }],
@@ -124,13 +124,13 @@ export const LESSONS = {
     },
   },
   largas: {
-    type: 'echo', title: 'Repite frases largas',
-    text: 'Con pedazos del patrón de verdad: el grupo corto es «tan-ti» y el largo «tan-ti-qui». Escucha completo y luego repite.',
-    phrases: ['BcB', 'BcBcc', 'BccBcc', 'BcBccBcc', 'BcBccBccBcc'],
+    type: 'echo', title: 'Arma el patrón por partes',
+    text: 'Primero cómo se empieza: boca, una abajo, boca. Después la vuelta: tres veces «dos abajo y boca» y una vez «una abajo y boca». Escucha y repite.',
+    phrases: ['BcB', 'ccB', 'ccBccBccB', 'cB', 'BcBccBccBccBcB'],
   },
   vecina: {
     type: 'perform', title: 'Coro con el patrón actual', bpm: 95,
-    text: 'Una canción más rápida. Escucha el verso y entra en el 1 del coro con el patrón: «tan-ti, tan-ti-qui, tan-ti-qui, tan-ti-qui».',
+    text: 'Una canción más rápida. Escucha el verso y entra en el 1 del coro con: boca, una abajo, boca. De ahí sigue la vuelta.',
     piece: songPiece(SONGS[1], 'completa'),
   },
   clave: {
@@ -201,7 +201,7 @@ function quiz(lesson, engine, ui) {
   };
 }
 
-// Cuándo suena cada golpe de una frase: «tan» y el «ti» solo duran un tiempo; «ti-qui», medio cada uno.
+// Cuándo suena cada golpe de una frase: la boca y el abajo solo duran un tiempo; dos abajo, medio cada uno.
 const UNIT = 0.3;
 export function phraseTimes(phrase) {
   let at = 0;
@@ -248,7 +248,7 @@ function echo(lesson, engine, ui) {
       if (heard[i] !== phrase[i]) {
         slips++;
         listening = false;
-        ui.status(`Ese era ${zone[phrase[i]]}. Oye otra vez`);
+        ui.status(`Ahí iba ${phrase[i] === 'B' ? 'boca' : 'abajo'}. Oye otra vez`);
         const run = (timer = {});
         setTimeout(() => { if (timer === run) present(); }, 1300);
       } else if (heard.length === phrase.length) {
