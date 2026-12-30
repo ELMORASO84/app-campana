@@ -38,6 +38,9 @@ export function createTimeline(box) {
   };
 }
 
-export const bellLabel = (nivel) => (nivel === 'boca'
-  ? 'Campana: boca en 1, 3, 5 y 7'
-  : 'Campana: boca en 1, 3, 5 y 7; cuerpo en 2, 4, 6 y 8 y en su y');
+export const bellLabel = (marks) => {
+  const beats = (mark) => marks
+    .flatMap((m, i) => (m === mark ? [`${Math.floor(i / 2) + 1}${i % 2 ? ' y' : ''}`] : [])).join(', ');
+  const body = beats('c');
+  return `Campana: boca en ${beats('B')}${body ? `; cuerpo en ${body}` : ''}`;
+};

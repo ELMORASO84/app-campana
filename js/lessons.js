@@ -71,7 +71,7 @@ export const LESSONS = {
     text: 'Conoce a los músicos uno por uno. Toca cada tarjeta y luego adivina cuál suena.',
     question: '¿Qué instrumento suena?',
     options: [
-      { id: 'campana', name: 'Campana', hint: 'Metálica: «tan, ti-qui»', events: () => loop(['campana']) },
+      { id: 'campana', name: 'Campana', hint: 'Metálica: «tan-ti-qui»', events: () => loop(['campana']) },
       { id: 'clave', name: 'Clave', hint: 'Dos palitos: 5 golpes secos', events: () => loop(['clave'], { clave: '2-3' }) },
       { id: 'congas', name: 'Congas', hint: 'Tambor: busca el «pum-pum»', events: () => loop(['congas']) },
       { id: 'bajo', name: 'Bajo', hint: 'Notas muy graves', events: () => loop(['bajo']) },
@@ -115,8 +115,8 @@ export const LESSONS = {
     piece: songPiece(SONGS[0], 'boca'),
   },
   completa: {
-    type: 'perform', title: 'El patrón completo', bpm: 60,
-    text: 'Después de cada boca van dos golpes de cuerpo. Dilo primero: «tan, ti-qui, tan, ti-qui».',
+    type: 'perform', title: 'El patrón actual', bpm: 60,
+    text: 'Son cuatro grupos: el primero corto y tres largos. Dilo antes de tocar: «tan-ti, tan-ti-qui, tan-ti-qui, tan-ti-qui».',
     piece: {
       nivel: 'completa',
       sections: [{ name: 'Cuenta', cycles: 1 }, { name: 'Tu turno', cycles: 4, play: true }],
@@ -125,12 +125,12 @@ export const LESSONS = {
   },
   largas: {
     type: 'echo', title: 'Repite frases largas',
-    text: 'Igual que antes, pero ahora las frases son más largas. Escucha completo y luego repite.',
-    phrases: ['BccB', 'BccBcc', 'ccBccB', 'BBccB', 'BccBccB'],
+    text: 'Con pedazos del patrón de verdad: el grupo corto es «tan-ti» y el largo «tan-ti-qui». Escucha completo y luego repite.',
+    phrases: ['BcB', 'BcBcc', 'BccBcc', 'BcBccBcc', 'BcBccBccBcc'],
   },
   vecina: {
-    type: 'perform', title: 'Coro con patrón completo', bpm: 95,
-    text: 'Una canción más rápida. Escucha el verso y entra en el 1 del coro con el patrón completo: «tan, ti-qui».',
+    type: 'perform', title: 'Coro con el patrón actual', bpm: 95,
+    text: 'Una canción más rápida. Escucha el verso y entra en el 1 del coro con el patrón: «tan-ti, tan-ti-qui, tan-ti-qui, tan-ti-qui».',
     piece: songPiece(SONGS[1], 'completa'),
   },
   clave: {
@@ -148,7 +148,7 @@ export const LESSONS = {
   },
   esquina: {
     type: 'perform', title: 'El examen: Esquina caliente', bpm: 130,
-    text: 'Una canción movida, con el patrón completo. Si entras en el 1 y te sostienes, ya puedes tocar con otros.',
+    text: 'Una canción movida, con el patrón actual. Si entras en el 1 y te sostienes, ya puedes tocar con otros.',
     piece: songPiece(SONGS[2], 'completa'),
   },
   reto: {
@@ -201,6 +201,18 @@ function quiz(lesson, engine, ui) {
   };
 }
 
+// Cuándo suena cada golpe de una frase: «tan» y el «ti» solo duran un tiempo; «ti-qui», medio cada uno.
+const UNIT = 0.3;
+export function phraseTimes(phrase) {
+  let at = 0;
+  return [...phrase].map((mark, i) => {
+    const start = at;
+    const pair = mark === 'c' && (phrase[i + 1] === 'c' || phrase[i - 1] === 'c');
+    at += pair ? UNIT : UNIT * 2;
+    return start;
+  });
+}
+
 function echo(lesson, engine, ui) {
   let index = 0, heard = [], listening = false, slips = 0, timer;
   const zone = { B: 'boca', c: 'cuerpo' };
@@ -211,13 +223,13 @@ function echo(lesson, engine, ui) {
     const phrase = [...lesson.phrases[index]];
     const run = (timer = {});
     ui.status(`${index + 1} de ${lesson.phrases.length}. Escucha…`);
-    await engine.phrase(phrase.map((m, i) => ({ sound: zone[m], gain: 1, channel: 'campana', at: 0.3 + i * 0.55 })));
-    for (const m of phrase) {
-      if (timer !== run) return;
-      await new Promise((r) => setTimeout(r, m === phrase[0] && !heard.length ? 380 : 550));
+    const times = phraseTimes(lesson.phrases[index]);
+    await engine.phrase(phrase.map((m, i) => ({ sound: zone[m], gain: 1, channel: 'campana', at: 0.3 + times[i] })));
+    const began = performance.now() + 380;
+    for (const [i, m] of phrase.entries()) {
+      await new Promise((r) => setTimeout(r, began + times[i] * 1000 - performance.now()));
       if (timer !== run) return;
       ui.flash(zone[m]);
-      heard.push(m);
     }
     await new Promise((r) => setTimeout(r, 450));
     if (timer !== run) return;

@@ -95,7 +95,7 @@ function drawLab() {
   for (const [id, name] of [['clave', 'Clave'], ['congas', 'Congas'], ['cascara', 'Cáscara'], ['bajo', 'Bajo']]) {
     if (audible(id)) rows.push({ name, marks: lane(id, prefs) });
   }
-  labLine.draw(rows, bellLabel(prefs.nivel));
+  labLine.draw(rows, bellLabel(lane('campana', prefs)));
 }
 function showStep(step) {
   labLine.show(step);
@@ -356,7 +356,8 @@ function prepareGame() {
   game.timeline = !!nivel || !!game.lesson?.help || game.type === 'pulse';
   const everyBeat = Array.from({ length: 16 }, (_, i) => (i % 2 ? null : 'B'));
   const onlyOne = Array.from({ length: 16 }, (_, i) => (i ? null : 'B'));
-  if (game.timeline) gameLine.draw([{ name: 'Campana', marks: nivel ? lane('campana', { nivel }) : game.type === 'pulse' ? everyBeat : onlyOne }], nivel ? bellLabel(nivel) : 'Dónde tocar');
+  const marks = nivel ? lane('campana', { nivel }) : game.type === 'pulse' ? everyBeat : onlyOne;
+  if (game.timeline) gameLine.draw([{ name: 'Campana', marks }], bellLabel(marks));
   hideCount(isEar() || (game.type === 'one' && !game.lesson.help));
   if (game.type === 'quiz') {
     status('Oye cada tarjeta las veces que quieras');
